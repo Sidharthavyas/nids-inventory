@@ -63,7 +63,7 @@ export default function ProductsPage() {
     setForm({
       name: product.name,
       hours: String(product.hours),
-      yarns: product.yarns.map((line) => ({
+      yarns: (product.yarns || []).map((line) => ({
         yarnId: String(line.yarnId),
         percentageUsed: String(line.percentageUsed),
       })),
@@ -226,24 +226,27 @@ export default function ProductsPage() {
       )}
 
       <div className="stack list-grid">
-        {products.map((product) => (
-          <article className="item" key={product._id}>
+        {products.map((product) => {
+          // Older records, or anything half-saved, might not have these lists.
+          const yarnLines = product.yarns || [];
+          const materialLines = product.materials || [];
+
+          return (
+            <article className="item" key={product._id}>
             <div className="item-top">
               <div>
                 <h3 className="item-name">{product.name}</h3>
                 <p className="item-sub">
-                  {product.yarns.length} {product.yarns.length === 1 ? 'yarn' : 'yarns'}
-                  {product.materials && product.materials.length > 0
-                    ? ' · ' + product.materials.length + ' materials'
-                    : ''}{' '}
-                  · {product.hours} h
+                  {yarnLines.length} {yarnLines.length === 1 ? 'yarn' : 'yarns'}
+                  {materialLines.length > 0 ? ' · ' + materialLines.length + ' materials' : ''} ·{' '}
+                  {product.hours} h
                 </p>
               </div>
-              <span className="tag">{money(product.totalCost)}</span>
+              <span className="tag">{money(product.totalCost || 0)}</span>
             </div>
 
             <div className="used-list">
-              {product.yarns.map((line) => (
+              {yarnLines.map((line) => (
                 <div className="used-row" key={String(line.yarnId)}>
                   <span>
                     {line.yarnName}
@@ -254,7 +257,7 @@ export default function ProductsPage() {
                   </span>
                 </div>
               ))}
-              {(product.materials || []).map((line) => (
+              {materialLines.map((line) => (
                 <div className="used-row material" key={String(line.materialId)}>
                   <span>
                     {line.materialName}
@@ -268,7 +271,7 @@ export default function ProductsPage() {
             <div className="facts">
               <div>
                 <p className="fact-label">Yarn cost</p>
-                <p className="fact-value">{money(product.yarnCost)}</p>
+                <p className="fact-value">{money(product.yarnCost || 0)}</p>
               </div>
               <div>
                 <p className="fact-label">Material cost</p>
@@ -297,8 +300,9 @@ export default function ProductsPage() {
                 Delete
               </button>
             </div>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
 
       {yarns.length > 0 && (
