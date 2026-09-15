@@ -2,7 +2,7 @@ import connectDB from '@/lib/mongodb';
 import Material from '@/models/Material';
 import Product from '@/models/Product';
 import { fail, serverError } from '@/lib/helpers';
-import { validateMaterial } from '../route';
+import { validateMaterial } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
 

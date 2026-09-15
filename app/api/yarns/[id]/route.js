@@ -2,7 +2,7 @@ import connectDB from '@/lib/mongodb';
 import Yarn from '@/models/Yarn';
 import Product from '@/models/Product';
 import { fail, serverError } from '@/lib/helpers';
-import { validateYarn } from '../route';
+import { validateYarn } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,9 +39,9 @@ export async function DELETE(request, { params }) {
     const { id } = await params;
     await connectDB();
 
-    // Products keep a record of yarn taken from this basket, so deleting the yarn
-    // would leave those numbers dangling. Ask for the products to go first.
-    const linked = await Product.countDocuments({ yarnId: id });
+    // Products hold a record of grams taken from this basket. Deleting the yarn
+    // would leave those grams with nowhere to go, so the products go first.
+    const linked = await Product.countDocuments({ 'yarns.yarnId': id });
     if (linked > 0) {
       return fail(
         linked === 1

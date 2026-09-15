@@ -1,7 +1,8 @@
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { fail, serverError } from '@/lib/helpers';
-import { validateProduct, deductForProduct, restoreProduct, reapplyProduct } from '../route';
+import { validateProduct } from '@/lib/validation';
+import { deductForProduct, restoreProduct, reapplyProduct } from '@/lib/inventory';
 
 export const dynamic = 'force-dynamic';
 
