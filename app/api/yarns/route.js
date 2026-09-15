@@ -1,57 +1,59 @@
 import connectDB from '@/lib/mongodb';
 import Yarn from '@/models/Yarn';
-import { fail, serverError, text, toNumber, round2 } from '@/lib/helpers';
+import Product from '@/models/Product';
+import { fail, serverError } from '@/lib/helpers';
+import { validateYarn } from '../route';
 
 export const dynamic = 'force-dynamic';
 
-// Shared validation for create and update.
-export function validateYarn(body) {
-  const name = text(body.name);
-  const type = text(body.type);
-  const color = text(body.color);
-  const weight = toNumber(body.weight);
-  const price = toNumber(body.price);
-  const quantity = toNumber(body.quantity);
-
-  if (!name) return { error: 'Yarn name is required.' };
-  if (!type) return { error: 'Yarn type is required.' };
-  if (!color) return { error: 'Colour is required.' };
-  if (Number.isNaN(weight) || weight <= 0) return { error: 'Ball weight must be more than 0 g.' };
-  if (Number.isNaN(price) || price < 0) return { error: 'Price cannot be negative.' };
-  if (Number.isNaN(quantity) || quantity < 0) return { error: 'Quantity cannot be negative.' };
-
-  return {
-    data: {
-      name,
-      type,
-      color,
-      weight: round2(weight),
-      price: round2(price),
-      quantity: round2(quantity),
-    },
-  };
-}
-
-export async function GET() {
+export async function GET(request, { params }) {
   try {
+    const { id } = await params;
     await connectDB();
-    const yarns = await Yarn.find().sort({ createdAt: -1 }).lean();
-    return Response.json(yarns);
+    const yarn = await Yarn.findById(id).lean();
+    if (!yarn) return fail('That yarn no longer exists.', 404);
+    return Response.json(yarn);
   } catch (error) {
-    return serverError(error, 'Could not load your yarn. Check your database connection and try again.');
+    return serverError(error, 'Could not load this yarn.');
   }
 }
 
-export async function POST(request) {
+export async function PUT(request, { params }) {
   try {
+    const { id } = await params;
     const body = await request.json();
     const { error, data } = validateYarn(body);
     if (error) return fail(error);
 
     await connectDB();
-    const yarn = await Yarn.create(data);
-    return Response.json(yarn, { status: 201 });
+    const yarn = await Yarn.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+    if (!yarn) return fail('That yarn no longer exists.', 404);
+    return Response.json(yarn);
   } catch (error) {
-    return serverError(error, 'Could not save this yarn. Please try again.');
+    return serverError(error, 'Could not update this yarn. Please try again.');
+  }
+}
+
+export async function DELETE(request, { params }) {
+  try {
+    const { id } = await params;
+    await connectDB();
+
+    // Products hold a record of grams taken from this basket. Deleting the yarn
+    // would leave those grams with nowhere to go, so the products go first.
+    const linked = await Product.countDocuments({ 'yarns.yarnId': id });
+    if (linked > 0) {
+      return fail(
+        linked === 1
+          ? '1 product was made with this yarn. Delete that product first.'
+          : linked + ' products were made with this yarn. Delete those products first.'
+      );
+    }
+
+    const yarn = await Yarn.findByIdAndDelete(id);
+    if (!yarn) return fail('That yarn no longer exists.', 404);
+    return Response.json({ ok: true });
+  } catch (error) {
+    return serverError(error, 'Could not delete this yarn. Please try again.');
   }
 }

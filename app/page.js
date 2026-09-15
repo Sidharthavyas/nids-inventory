@@ -5,6 +5,37 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { money, grams } from '@/lib/helpers';
 
+// One row of the stock list: a bar split into what is left and what products took.
+function StockRow({ name, detail, left, used, started, products, unit }) {
+  const leftShare = started > 0 ? (left / started) * 100 : 0;
+
+  return (
+    <div className="stock-row">
+      <div className="stock-head">
+        <span className="stock-name">{name}</span>
+        <span className="stock-left">
+          {unit === 'g' ? grams(left) : left} left
+        </span>
+      </div>
+
+      <div className="bar-track split">
+        <div className="bar-fill" style={{ width: Math.max(leftShare, 0) + '%' }} />
+      </div>
+
+      <p className="stock-note">
+        {detail ? detail + ' · ' : ''}
+        {used > 0
+          ? (unit === 'g' ? grams(used) : used) +
+            ' used in ' +
+            products +
+            (products === 1 ? ' product' : ' products')
+          : 'nothing used yet'}
+        {started > 0 ? ' · started at ' + (unit === 'g' ? grams(started) : started) : ''}
+      </p>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -42,7 +73,7 @@ export default function DashboardPage() {
       <div className="page">
         <div className="page-head">
           <h1>Your basket today</h1>
-          <p>Everything you have to hook with, right now.</p>
+          <p>What is left, what your products took, and what it is all worth.</p>
         </div>
 
         {error && <div className="notice">{error}</div>}
@@ -59,65 +90,82 @@ export default function DashboardPage() {
             <section className="hero">
               <p className="hero-label">Yarn left in stock</p>
               <p className="hero-figure">
-                {data.yarn.totalGrams.toLocaleString('en-IN')}
+                {data.yarn.left.toLocaleString('en-IN')}
                 <em>g</em>
               </p>
               <div className="hero-meta">
+                <span className="pill">
+                  <strong>{data.yarn.used.toLocaleString('en-IN')} g</strong> used
+                </span>
                 <span className="pill">
                   <strong>{data.yarn.entries}</strong> yarns
                 </span>
                 <span className="pill">
                   <strong>{data.yarn.types}</strong> types
                 </span>
-                <span className="pill">
-                  <strong>{data.yarn.lowStock}</strong> under 50 g
-                </span>
+                {data.yarn.lowStock > 0 && (
+                  <span className="pill warn">
+                    <strong>{data.yarn.lowStock}</strong> under 50 g
+                  </span>
+                )}
               </div>
             </section>
 
-            {data.yarn.top.length > 0 && (
-              <>
-                <h2 className="section-title">Most yarn left</h2>
-                <div className="card">
-                  <div className="bars">
-                    {data.yarn.top.map((yarn) => (
-                      <div className="bar-row" key={yarn.id}>
-                        <div className="bar-head">
-                          <span>
-                            {yarn.name} · {yarn.color}
-                          </span>
-                          <span>{grams(yarn.quantity)}</span>
-                        </div>
-                        <div className="bar-track">
-                          <div
-                            className="bar-fill"
-                            style={{
-                              width:
-                                Math.max(
-                                  4,
-                                  (yarn.quantity / Math.max(1, data.yarn.top[0].quantity)) * 100
-                                ) + '%',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+            <h2 className="section-title">Yarn, least left first</h2>
+            {data.yarn.rows.length === 0 ? (
+              <div className="empty">
+                <h3>Your basket is empty</h3>
+                <p>Add yarn so your products have something to take from.</p>
+                <Link href="/yarn" className="btn btn-primary btn-block">
+                  Add yarn
+                </Link>
+              </div>
+            ) : (
+              <div className="card">
+                <div className="bars">
+                  {data.yarn.rows.map((row) => (
+                    <StockRow
+                      key={row.id}
+                      name={row.name}
+                      detail={row.color}
+                      left={row.left}
+                      used={row.used}
+                      started={row.started}
+                      products={row.products}
+                      unit="g"
+                    />
+                  ))}
                 </div>
-              </>
+              </div>
             )}
 
             <h2 className="section-title">Materials</h2>
-            <div className="tiles">
-              <div className="tile">
-                <p className="tile-label">Kinds</p>
-                <p className="tile-value">{data.materials.entries}</p>
+            {data.materials.rows.length === 0 ? (
+              <div className="empty">
+                <h3>No materials yet</h3>
+                <p>Safety eyes, rings, ribbons, stuffing — they go on the Materials tab.</p>
+                <Link href="/materials" className="btn btn-primary btn-block">
+                  Add materials
+                </Link>
               </div>
-              <div className="tile">
-                <p className="tile-label">Pieces</p>
-                <p className="tile-value">{data.materials.units.toLocaleString('en-IN')}</p>
+            ) : (
+              <div className="card">
+                <div className="bars">
+                  {data.materials.rows.map((row) => (
+                    <StockRow
+                      key={row.id}
+                      name={row.name}
+                      detail={row.type}
+                      left={row.left}
+                      used={row.used}
+                      started={row.started}
+                      products={row.products}
+                      unit="pcs"
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <h2 className="section-title">Products</h2>
             <div className="tiles">
@@ -126,13 +174,13 @@ export default function DashboardPage() {
                 <p className="tile-value">{data.products.total}</p>
               </div>
               <div className="tile">
-                <p className="tile-label">Yarn used</p>
-                <p className="tile-value">{data.products.yarnUsed.toLocaleString('en-IN')}</p>
-                <p className="tile-note">grams</p>
-              </div>
-              <div className="tile">
                 <p className="tile-label">Hours hooked</p>
                 <p className="tile-value">{data.products.hours.toLocaleString('en-IN')}</p>
+              </div>
+              <div className="tile">
+                <p className="tile-label">Spent on them</p>
+                <p className="tile-value">{money(data.products.totalCost)}</p>
+                <p className="tile-note">yarn and materials</p>
               </div>
             </div>
 
@@ -140,7 +188,7 @@ export default function DashboardPage() {
             {data.products.recent.length === 0 ? (
               <div className="empty">
                 <h3>No products yet</h3>
-                <p>Add your first finished piece and its yarn comes straight out of stock.</p>
+                <p>Add a finished piece and everything it used comes out of stock.</p>
                 <Link href="/products" className="btn btn-primary btn-block">
                   Add a product
                 </Link>
@@ -153,10 +201,12 @@ export default function DashboardPage() {
                       <div>
                         <h3 className="item-name">{product.name}</h3>
                         <p className="item-sub">
-                          {product.yarnName} · {grams(product.yarnQuantityUsed)} · {product.hours} h
+                          {product.yarnNames.join(', ')} · {grams(product.grams)}
+                          {product.materials > 0 ? ' · ' + product.materials + ' materials' : ''} ·{' '}
+                          {product.hours} h
                         </p>
                       </div>
-                      <span className="tag">{money(product.yarnCost)}</span>
+                      <span className="tag">{money(product.totalCost)}</span>
                     </div>
                   </div>
                 ))}
@@ -176,6 +226,10 @@ export default function DashboardPage() {
               <div className="bar-head">
                 <span>Yarn used in products</span>
                 <span>{money(data.products.yarnCost)}</span>
+              </div>
+              <div className="bar-head">
+                <span>Materials used in products</span>
+                <span>{money(data.products.materialCost)}</span>
               </div>
               <div className="bar-head" style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                 <span style={{ fontWeight: 600 }}>Stock on hand</span>

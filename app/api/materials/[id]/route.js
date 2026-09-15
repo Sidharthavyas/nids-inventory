@@ -1,5 +1,6 @@
 import connectDB from '@/lib/mongodb';
 import Material from '@/models/Material';
+import Product from '@/models/Product';
 import { fail, serverError } from '@/lib/helpers';
 import { validateMaterial } from '../route';
 
@@ -37,6 +38,17 @@ export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
     await connectDB();
+
+    // Same rule as yarn: products remember what they took from this material.
+    const linked = await Product.countDocuments({ 'materials.materialId': id });
+    if (linked > 0) {
+      return fail(
+        linked === 1
+          ? '1 product uses this material. Delete that product first.'
+          : linked + ' products use this material. Delete those products first.'
+      );
+    }
+
     const material = await Material.findByIdAndDelete(id);
     if (!material) return fail('That material no longer exists.', 404);
     return Response.json({ ok: true });
