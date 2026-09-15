@@ -1,0 +1,75 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const links = [
+  { href: '/', label: 'Dashboard' },
+  { href: '/yarn', label: 'Yarn' },
+  { href: '/materials', label: 'Materials' },
+  { href: '/products', label: 'Products' },
+];
+
+function Icon({ name }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.7,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  };
+
+  if (name === 'Dashboard') {
+    return (
+      <svg {...common}>
+        <path d="M4 13h7V4H4zM13 20h7v-9h-7zM4 20h7v-4H4zM13 8h7V4h-7z" />
+      </svg>
+    );
+  }
+  if (name === 'Yarn') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M7 7c4 2 6 5 7.5 9M17 7c-3 2.5-4.5 6-5 10M4.5 14c4-1 8-3.5 10.5-7" />
+      </svg>
+    );
+  }
+  if (name === 'Materials') {
+    return (
+      <svg {...common}>
+        <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z" />
+        <path d="M4 8.5 12 13l8-4.5M12 13v7" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M12 3.5c2.5 0 4 1.7 4 3.8 0 1.4-.8 2.4-1.8 3.2 2.4 1.1 4.3 3.3 4.3 6.2v3.8H5.5v-3.8c0-2.9 1.9-5.1 4.3-6.2C8.8 9.7 8 8.7 8 7.3c0-2.1 1.5-3.8 4-3.8z" />
+    </svg>
+  );
+}
+
+export default function Nav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="bottom-nav" aria-label="Main">
+      {links.map((link) => {
+        const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            className={active ? 'nav-link active' : 'nav-link'}
+            aria-current={active ? 'page' : undefined}
+          >
+            <Icon name={link.label} />
+            {link.label}
+            <span className="nav-dot" />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
