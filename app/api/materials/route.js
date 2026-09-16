@@ -1,6 +1,7 @@
 import connectDB from '@/lib/mongodb';
 import Material from '@/models/Material';
-import { fail, serverError } from '@/lib/helpers';
+import Expense from '@/models/Expense';
+import { fail, serverError, round2 } from '@/lib/helpers';
 import { validateMaterial } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,25 @@ export async function POST(request) {
 
     await connectDB();
     const material = await Material.create(data);
+    const purchaseAmount = round2(data.quantity * data.price);
+
+    if (purchaseAmount > 0) {
+      try {
+        await Expense.create({
+          category: 'Material',
+          description: data.name,
+          amount: purchaseAmount,
+          purchasedAt: new Date(),
+          note: data.quantity + ' units added to stock',
+          sourceType: 'material',
+          sourceId: material._id,
+        });
+      } catch (expenseError) {
+        await Material.findByIdAndDelete(material._id);
+        throw expenseError;
+      }
+    }
+
     return Response.json(material, { status: 201 });
   } catch (error) {
     return serverError(error, 'Could not save this material. Please try again.');

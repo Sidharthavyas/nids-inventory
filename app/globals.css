@@ -882,3 +882,156 @@ select.input {
   color: var(--ink);
   font-weight: 600;
 }
+/* ---------- ongoing work, expenses & inline stock creation ---------- */
+
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.input.textarea {
+  min-height: 96px;
+  padding: 14px 16px;
+  resize: vertical;
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.quick-create {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.quick-create h4 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.quick-create-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.section-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.section-inline-head .subhead {
+  margin: 0 0 12px;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: var(--pink-deep);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 0 12px;
+  white-space: nowrap;
+}
+
+.expense-note {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  white-space: pre-line;
+}
+
+.detail-block {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.detail-value {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.preline {
+  white-space: pre-line;
+}
+
+.detail-facts {
+  margin-top: 14px;
+}
+
+.view-used-list {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 14px 16px;
+  margin-top: 0;
+}
+
+.timeline {
+  display: grid;
+  gap: 14px;
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.timeline-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--pink);
+}
+
+.timeline-item p {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.timeline-item small {
+  display: block;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 959px) {
+  .bottom-nav {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .nav-link {
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  .nav-link svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (min-width: 640px) {
+  .quick-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

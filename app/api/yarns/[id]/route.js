@@ -1,6 +1,7 @@
 import connectDB from '@/lib/mongodb';
 import Yarn from '@/models/Yarn';
 import Product from '@/models/Product';
+import Ongoing from '@/models/Ongoing';
 import { fail, serverError } from '@/lib/helpers';
 import { validateYarn } from '@/lib/validation';
 
@@ -39,15 +40,16 @@ export async function DELETE(request, { params }) {
     const { id } = await params;
     await connectDB();
 
-    // Products hold a record of grams taken from this basket. Deleting the yarn
-    // would leave those grams with nowhere to go, so the products go first.
-    const linked = await Product.countDocuments({ 'yarns.yarnId': id });
-    if (linked > 0) {
-      return fail(
-        linked === 1
-          ? '1 product was made with this yarn. Delete that product first.'
-          : linked + ' products were made with this yarn. Delete those products first.'
-      );
+    const [productLinks, ongoingLinks] = await Promise.all([
+      Product.countDocuments({ 'yarns.yarnId': id }),
+      Ongoing.countDocuments({ 'yarns.yarnId': id }),
+    ]);
+
+    if (productLinks > 0 || ongoingLinks > 0) {
+      const parts = [];
+      if (productLinks > 0) parts.push(productLinks + (productLinks === 1 ? ' product' : ' products'));
+      if (ongoingLinks > 0) parts.push(ongoingLinks + ' ongoing');
+      return fail('This yarn is used by ' + parts.join(' and ') + '. Remove those links first.');
     }
 
     const yarn = await Yarn.findByIdAndDelete(id);

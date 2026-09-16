@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { money, grams } from '@/lib/helpers';
 
 // One row of the stock list: a bar split into what is left and what products took.
-function StockRow({ name, detail, left, used, started, products, unit }) {
+function StockRow({ name, detail, left, used, started, uses, unit }) {
   const leftShare = started > 0 ? (left / started) * 100 : 0;
 
   return (
@@ -27,8 +27,8 @@ function StockRow({ name, detail, left, used, started, products, unit }) {
         {used > 0
           ? (unit === 'g' ? grams(used) : used) +
             ' used in ' +
-            products +
-            (products === 1 ? ' product' : ' products')
+            uses +
+            (uses === 1 ? ' item' : ' items')
           : 'nothing used yet'}
         {started > 0 ? ' · started at ' + (unit === 'g' ? grams(started) : started) : ''}
       </p>
@@ -131,7 +131,7 @@ export default function DashboardPage() {
                       left={row.left}
                       used={row.used}
                       started={row.started}
-                      products={row.products}
+                      uses={row.uses}
                       unit="g"
                     />
                   ))}
@@ -159,7 +159,7 @@ export default function DashboardPage() {
                       left={row.left}
                       used={row.used}
                       started={row.started}
-                      products={row.products}
+                      uses={row.uses}
                       unit="pcs"
                     />
                   ))}
@@ -183,6 +183,42 @@ export default function DashboardPage() {
                 <p className="tile-note">yarn and materials</p>
               </div>
             </div>
+
+            <h2 className="section-title">Ongoing making</h2>
+            <div className="tiles">
+              <div className="tile">
+                <p className="tile-label">In progress</p>
+                <p className="tile-value">{data.ongoing.total}</p>
+              </div>
+              <div className="tile">
+                <p className="tile-label">Payment received</p>
+                <p className="tile-value">{money(data.ongoing.amountPaid)}</p>
+              </div>
+              <div className="tile">
+                <p className="tile-label">Payment left</p>
+                <p className="tile-value">{money(data.ongoing.amountLeft)}</p>
+                <p className="tile-note">across open work</p>
+              </div>
+            </div>
+
+            {data.ongoing.recent.length > 0 && (
+              <div className="stack" style={{ marginTop: 14 }}>
+                {data.ongoing.recent.map((work) => (
+                  <div className="item" key={work.id}>
+                    <div className="item-top">
+                      <div>
+                        <h3 className="item-name">{work.productName}</h3>
+                        <p className="item-sub">{work.customerName} · {work.status}</p>
+                      </div>
+                      <span className="tag">{money(work.amountLeft)} left</span>
+                    </div>
+                  </div>
+                ))}
+                <Link href="/ongoing" className="btn btn-quiet btn-block">
+                  View ongoing work
+                </Link>
+              </div>
+            )}
 
             <h2 className="section-title">Made recently</h2>
             {data.products.recent.length === 0 ? (
@@ -213,6 +249,22 @@ export default function DashboardPage() {
               </div>
             )}
 
+            <h2 className="section-title">Expenses</h2>
+            <div className="tiles">
+              <div className="tile">
+                <p className="tile-label">Recorded spend</p>
+                <p className="tile-value">{money(data.expenses.total)}</p>
+              </div>
+              <div className="tile">
+                <p className="tile-label">This month</p>
+                <p className="tile-value">{money(data.expenses.thisMonth)}</p>
+              </div>
+              <div className="tile">
+                <p className="tile-label">Entries</p>
+                <p className="tile-value">{data.expenses.entries}</p>
+              </div>
+            </div>
+
             <h2 className="section-title">What it is worth</h2>
             <div className="card stack">
               <div className="bar-head">
@@ -230,6 +282,14 @@ export default function DashboardPage() {
               <div className="bar-head">
                 <span>Materials used in products</span>
                 <span>{money(data.products.materialCost)}</span>
+              </div>
+              <div className="bar-head">
+                <span>Yarn used in ongoing work</span>
+                <span>{money(data.ongoing.yarnCost)}</span>
+              </div>
+              <div className="bar-head">
+                <span>Materials used in ongoing work</span>
+                <span>{money(data.ongoing.materialCost)}</span>
               </div>
               <div className="bar-head" style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                 <span style={{ fontWeight: 600 }}>Stock on hand</span>

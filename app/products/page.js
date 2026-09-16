@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import QuickStockCreate from '@/components/QuickStockCreate';
 import { api } from '@/lib/api';
 import { money, grams, round2 } from '@/lib/helpers';
 
@@ -27,6 +27,7 @@ export default function ProductsPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [quickYarn, setQuickYarn] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,10 +52,17 @@ export default function ProductsPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1') {
+      openAdd();
+    }
+  }, []);
+
   function openAdd() {
     setEditing(null);
     setForm({ ...emptyForm, yarns: [{ yarnId: '', percentageUsed: '' }], materials: [] });
     setFormError('');
+    setQuickYarn(false);
     setOpen(true);
   }
 
@@ -73,6 +81,7 @@ export default function ProductsPage() {
       })),
     });
     setFormError('');
+    setQuickYarn(false);
     setOpen(true);
   }
 
@@ -102,7 +111,7 @@ export default function ProductsPage() {
   // that is exactly what the server does before it deducts the new amounts.
   function availableYarn(yarn) {
     if (!yarn) return 0;
-    const old = editing && editing.yarns.find((line) => String(line.yarnId) === yarn._id);
+    const old = editing && (editing.yarns || []).find((line) => String(line.yarnId) === yarn._id);
     return round2(yarn.quantity + (old ? old.quantityUsed : 0));
   }
 
@@ -149,6 +158,19 @@ export default function ProductsPage() {
     materialPreview.reduce((sum, row) => sum + (row && row.cost ? row.cost : 0), 0)
   );
 
+  function selectNewYarn(item) {
+    setYarns((current) => [item, ...current]);
+    setForm((current) => {
+      const rows = [...current.yarns];
+      const emptyIndex = rows.findIndex((row) => !row.yarnId);
+      if (emptyIndex >= 0) rows[emptyIndex] = { ...rows[emptyIndex], yarnId: item._id };
+      else rows.push({ yarnId: item._id, percentageUsed: '' });
+      return { ...current, yarns: rows };
+    });
+    setQuickYarn(false);
+    setToast('Yarn created and selected');
+  }
+
   async function save() {
     setSaving(true);
     setFormError('');
@@ -190,7 +212,6 @@ export default function ProductsPage() {
       <button
         className="btn btn-primary desktop-add"
         onClick={openAdd}
-        disabled={yarns.length === 0}
         style={{ marginBottom: 20 }}
       >
         Add product
@@ -207,11 +228,11 @@ export default function ProductsPage() {
 
       {!loading && yarns.length === 0 && (
         <div className="empty">
-          <h3>Add yarn first</h3>
-          <p>A product takes its yarn from your basket, so there needs to be something in it.</p>
-          <Link href="/yarn" className="btn btn-primary btn-block">
-            Go to yarn
-          </Link>
+          <h3>No yarn in stock yet</h3>
+          <p>You can start a product and create the yarn inside the product form.</p>
+          <button className="btn btn-primary btn-block" onClick={openAdd}>
+            Add product
+          </button>
         </div>
       )}
 
@@ -305,11 +326,9 @@ export default function ProductsPage() {
         })}
       </div>
 
-      {yarns.length > 0 && (
-        <button className="fab" onClick={openAdd}>
-          + Product
-        </button>
-      )}
+      <button className="fab" onClick={openAdd}>
+        + Product
+      </button>
 
       {open && (
         <Sheet title={editing ? 'Edit product' : 'Add product'} onClose={() => setOpen(false)}>
@@ -340,7 +359,16 @@ export default function ProductsPage() {
             />
           </div>
 
-          <h3 className="subhead">Yarn used</h3>
+          <div className="section-inline-head">
+            <h3 className="subhead">Yarn used</h3>
+            <button className="text-button" onClick={() => setQuickYarn((value) => !value)}>
+              + Create yarn
+            </button>
+          </div>
+
+          {quickYarn && (
+            <QuickStockCreate kind="yarn" onCreated={selectNewYarn} onCancel={() => setQuickYarn(false)} />
+          )}
 
           {form.yarns.map((row, index) => {
             const preview = yarnPreview[index];

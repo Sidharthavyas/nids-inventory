@@ -8,6 +8,8 @@ const links = [
   { href: '/yarn', label: 'Yarn' },
   { href: '/materials', label: 'Materials' },
   { href: '/products', label: 'Products' },
+  { href: '/ongoing', label: 'Ongoing' },
+  { href: '/expenses', label: 'Expenses' },
 ];
 
 function Icon({ name }) {
@@ -27,6 +29,7 @@ function Icon({ name }) {
       </svg>
     );
   }
+
   if (name === 'Yarn') {
     return (
       <svg {...common}>
@@ -35,6 +38,7 @@ function Icon({ name }) {
       </svg>
     );
   }
+
   if (name === 'Materials') {
     return (
       <svg {...common}>
@@ -43,6 +47,25 @@ function Icon({ name }) {
       </svg>
     );
   }
+
+  if (name === 'Ongoing') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v4l2.7 1.7M5.8 5.8 4.5 4.5M18.2 5.8l1.3-1.3" />
+      </svg>
+    );
+  }
+
+  if (name === 'Expenses') {
+    return (
+      <svg {...common}>
+        <path d="M4 7.5h16v10H4zM7 5h10M8 12h8M8 15h5" />
+      </svg>
+    );
+  }
+
+  // Products icon
   return (
     <svg {...common}>
       <path d="M12 3.5c2.5 0 4 1.7 4 3.8 0 1.4-.8 2.4-1.8 3.2 2.4 1.1 4.3 3.3 4.3 6.2v3.8H5.5v-3.8c0-2.9 1.9-5.1 4.3-6.2C8.8 9.7 8 8.7 8 7.3c0-2.1 1.5-3.8 4-3.8z" />
@@ -54,9 +77,13 @@ export default function Nav() {
   const pathname = usePathname();
 
   return (
-    <nav className="bottom-nav" aria-label="Main">
+    <nav className="bottom-nav" aria-label="Main navigation">
       {links.map((link) => {
-        const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+        const active =
+          link.href === '/'
+            ? pathname === '/'
+            : pathname.startsWith(link.href);
+
         return (
           <Link
             key={link.href}
@@ -65,7 +92,9 @@ export default function Nav() {
             aria-current={active ? 'page' : undefined}
           >
             <Icon name={link.label} />
-            {link.label}
+
+            <span>{link.label}</span>
+
             <span className="nav-dot" />
           </Link>
         );
