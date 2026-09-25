@@ -4,7 +4,10 @@ import Material from '@/models/Material';
 import Product from '@/models/Product';
 import Ongoing from '@/models/Ongoing';
 import Expense from '@/models/Expense';
+import Customer from '@/models/Customer';
 import { serverError, round2 } from '@/lib/helpers';
+import { YARN_GROUPS, yarnGroup, unitPrice, lowStockLimit } from '@/lib/categories';
+import { balance, dueInfo, toISODate, daysBetween } from '@/lib/customers';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,12 +15,13 @@ export async function GET() {
   try {
     await connectDB();
 
-    const [yarns, materials, products, ongoing, expenses] = await Promise.all([
+    const [yarns, materials, products, ongoing, expenses, customers] = await Promise.all([
       Yarn.find().lean(),
       Material.find().lean(),
       Product.find().sort({ createdAt: -1 }).lean(),
       Ongoing.find().sort({ updatedAt: -1 }).lean(),
       Expense.find().sort({ purchasedAt: -1 }).lean(),
+      Customer.find().lean(),
     ]);
 
     const yarnUsage = new Map();
@@ -76,13 +80,14 @@ export async function GET() {
           id: String(material._id),
           name: material.name,
           type: material.type,
+          unit: material.unit || 'pcs',
           left: round2(material.quantity),
           used: round2(used.units),
           started: round2(material.quantity + used.units),
           uses: used.finished + used.ongoing,
           finishedUses: used.finished,
           ongoingUses: used.ongoing,
-          value: round2(material.quantity * material.price),
+          value: round2(material.quantity * unitPrice(material)),
         };
       })
       .sort((a, b) => a.left - b.left);
@@ -92,6 +97,9 @@ export async function GET() {
     const orderValue = round2(ongoing.reduce((sum, row) => sum + (row.orderAmount || 0), 0));
     const amountPaid = round2(ongoing.reduce((sum, row) => sum + (row.amountPaid || 0), 0));
     const now = new Date();
+    // Dates are compared in India time, whatever time zone the server runs in.
+    const today = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const openCustomers = customers.filter((c) => c.status !== 'Delivered');
     const monthExpenses = expenses.filter((expense) => {
       const date = new Date(expense.purchasedAt);
       return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
@@ -107,13 +115,22 @@ export async function GET() {
         value: round2(yarnRows.reduce((sum, row) => sum + row.value, 0)),
         lowStock: yarnRows.filter((row) => row.left < 50).length,
         rows: yarnRows,
+        groups: YARN_GROUPS.map((group) => {
+          const rows = yarns.filter((y) => yarnGroup(y.type) === group.key);
+          return {
+            key: group.key,
+            label: group.label,
+            entries: rows.length,
+            left: round2(rows.reduce((sum, y) => sum + y.quantity, 0)),
+          };
+        }).filter((group) => group.entries > 0),
       },
       materials: {
         entries: materials.length,
         left: round2(materialRows.reduce((sum, row) => sum + row.left, 0)),
         used: round2(materialRows.reduce((sum, row) => sum + row.used, 0)),
         value: round2(materialRows.reduce((sum, row) => sum + row.value, 0)),
-        lowStock: materialRows.filter((row) => row.left < 5).length,
+        lowStock: materialRows.filter((row) => row.left < lowStockLimit(row.unit)).length,
         rows: materialRows,
       },
       products: {
@@ -151,6 +168,31 @@ export async function GET() {
           amountLeft: round2((row.orderAmount || 0) - (row.amountPaid || 0)),
           updatedAt: row.updatedAt,
         })),
+      },
+      customers: {
+        open: openCustomers.length,
+        toCollect: round2(openCustomers.reduce((sum, c) => sum + balance(c), 0)),
+        overdue: openCustomers.filter((c) => dueInfo(c, today).tone === 'late').length,
+        dueThisWeek: openCustomers.filter((c) => {
+          const due = toISODate(c.dueDate);
+          if (!due) return false;
+          const days = daysBetween(today, due);
+          return days >= 0 && days <= 7;
+        }).length,
+        upcoming: openCustomers
+          .filter((c) => toISODate(c.dueDate))
+          .sort((a, b) => toISODate(a.dueDate).localeCompare(toISODate(b.dueDate)))
+          .slice(0, 5)
+          .map((c) => ({
+            id: String(c._id),
+            name: c.name,
+            itemName: c.itemName,
+            status: c.status,
+            dueDate: c.dueDate,
+            completionDate: c.completionDate,
+            due: dueInfo(c, today),
+            balance: balance(c),
+          })),
       },
       expenses: {
         total: round2(expenses.reduce((sum, row) => sum + (row.amount || 0), 0)),

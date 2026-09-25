@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import QuickStockCreate from '@/components/QuickStockCreate';
+import YarnOptions from '@/components/YarnOptions';
+import MaterialLines, { materialRowsFrom, materialRowsCost, usedText } from '@/components/MaterialLines';
 import { api } from '@/lib/api';
 import { money, grams, round2 } from '@/lib/helpers';
 
@@ -75,10 +77,7 @@ export default function ProductsPage() {
         yarnId: String(line.yarnId),
         percentageUsed: String(line.percentageUsed),
       })),
-      materials: (product.materials || []).map((line) => ({
-        materialId: String(line.materialId),
-        quantityUsed: String(line.quantityUsed),
-      })),
+      materials: materialRowsFrom(product.materials),
     });
     setFormError('');
     setQuickYarn(false);
@@ -115,13 +114,6 @@ export default function ProductsPage() {
     return round2(yarn.quantity + (old ? old.quantityUsed : 0));
   }
 
-  function availableMaterial(material) {
-    if (!material) return 0;
-    const old =
-      editing && (editing.materials || []).find((line) => String(line.materialId) === material._id);
-    return round2(material.quantity + (old ? old.quantityUsed : 0));
-  }
-
   // Work out grams and cost for each row as it is typed.
   const yarnPreview = form.yarns.map((row) => {
     const yarn = yarns.find((item) => item._id === row.yarnId);
@@ -138,25 +130,8 @@ export default function ProductsPage() {
     };
   });
 
-  const materialPreview = form.materials.map((row) => {
-    const material = materials.find((item) => item._id === row.materialId);
-    if (!material) return null;
-    const available = availableMaterial(material);
-    const quantity = Number(row.quantityUsed);
-    const valid = Number.isFinite(quantity) && quantity > 0;
-    return {
-      material,
-      available,
-      quantity: valid ? round2(quantity) : null,
-      cost: valid ? round2(quantity * material.price) : null,
-      short: valid && quantity > available,
-    };
-  });
-
   const yarnCost = round2(yarnPreview.reduce((sum, row) => sum + (row && row.cost ? row.cost : 0), 0));
-  const materialCost = round2(
-    materialPreview.reduce((sum, row) => sum + (row && row.cost ? row.cost : 0), 0)
-  );
+  const materialCost = materialRowsCost(form.materials, materials, editing);
 
   function selectNewYarn(item) {
     setYarns((current) => [item, ...current]);
@@ -282,7 +257,7 @@ export default function ProductsPage() {
                 <div className="used-row material" key={String(line.materialId)}>
                   <span>
                     {line.materialName}
-                    <small> ×{line.quantityUsed}</small>
+                    <small> {usedText(line)}</small>
                   </span>
                   <span>{money(line.cost)}</span>
                 </div>
@@ -383,11 +358,7 @@ export default function ProductsPage() {
                     onChange={(e) => updateRow('yarns', index, 'yarnId', e.target.value)}
                   >
                     <option value="">Choose a yarn</option>
-                    {yarns.map((yarn) => (
-                      <option key={yarn._id} value={yarn._id}>
-                        {yarn.name} · {yarn.color} ({grams(yarn.quantity)} left)
-                      </option>
-                    ))}
+                    <YarnOptions yarns={yarns} />
                   </select>
                 </div>
 
@@ -445,68 +416,13 @@ export default function ProductsPage() {
             </p>
           )}
 
-          {form.materials.map((row, index) => {
-            const preview = materialPreview[index];
-            return (
-              <div className="line" key={'material-' + index}>
-                <div className="field">
-                  <label htmlFor={'material-select-' + index}>Material {index + 1}</label>
-                  <select
-                    id={'material-select-' + index}
-                    className="input"
-                    value={row.materialId}
-                    onChange={(e) => updateRow('materials', index, 'materialId', e.target.value)}
-                  >
-                    <option value="">Choose a material</option>
-                    {materials.map((material) => (
-                      <option key={material._id} value={material._id}>
-                        {material.name} ({material.quantity} left)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor={'material-qty-' + index}>How many</label>
-                  <input
-                    id={'material-qty-' + index}
-                    className="input"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    value={row.quantityUsed}
-                    placeholder="2"
-                    onChange={(e) => updateRow('materials', index, 'quantityUsed', e.target.value)}
-                  />
-                </div>
-
-                {preview && (
-                  <p className={preview.short ? 'line-note short' : 'line-note'}>
-                    {preview.quantity === null
-                      ? preview.available + ' available'
-                      : preview.short
-                        ? 'Only ' + preview.available + ' available'
-                        : 'Costs ' +
-                          money(preview.cost) +
-                          ' · leaves ' +
-                          round2(preview.available - preview.quantity)}
-                  </p>
-                )}
-
-                <button className="line-remove" onClick={() => removeRow('materials', index)}>
-                  Remove this material
-                </button>
-              </div>
-            );
-          })}
-
           {materials.length > 0 && (
-            <button
-              className="add-line"
-              onClick={() => addRow('materials', { materialId: '', quantityUsed: '' })}
-            >
-              + Add a material
-            </button>
+            <MaterialLines
+              rows={form.materials}
+              materials={materials}
+              editing={editing}
+              onChange={(rows) => update('materials', rows)}
+            />
           )}
 
           <div className="summary">

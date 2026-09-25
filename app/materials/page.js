@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import CategoryField from '@/components/CategoryField';
+import UnitPicker from '@/components/UnitPicker';
 import { api } from '@/lib/api';
-import { money } from '@/lib/helpers';
+import { money, round2 } from '@/lib/helpers';
+import { amount, unitPrice, unitShort, materialCategories, OTHER_CATEGORY } from '@/lib/categories';
 
-const emptyForm = { name: '', type: '', quantity: '', price: '' };
+const emptyForm = { name: '', type: '', unit: 'pcs', quantity: '', price: '', packSize: '1' };
+
+function categoryOf(material) {
+  return String(material.type || '').trim() || OTHER_CATEGORY;
+}
 
 export default function MaterialsPage() {
   const [materials, setMaterials] = useState([]);
@@ -19,6 +26,7 @@ export default function MaterialsPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,7 +46,7 @@ export default function MaterialsPage() {
 
   function openAdd() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, type: active === 'all' ? '' : active });
     setFormError('');
     setOpen(true);
   }
@@ -48,8 +56,10 @@ export default function MaterialsPage() {
     setForm({
       name: material.name,
       type: material.type,
+      unit: material.unit || 'pcs',
       quantity: String(material.quantity),
       price: String(material.price),
+      packSize: String(material.packSize || 1),
     });
     setFormError('');
     setOpen(true);
@@ -90,11 +100,29 @@ export default function MaterialsPage() {
     }
   }
 
+  // Sections only for categories that have something in them.
+  const groups = materialCategories(materials)
+    .map((name) => ({
+      name,
+      items: materials.filter((m) => categoryOf(m).toLowerCase() === name.toLowerCase()),
+    }))
+    .filter((group) => group.items.length > 0);
+  // If the chosen category was emptied (last item deleted), fall back to showing all.
+  const active = groups.some((g) => g.name === filter) ? filter : 'all';
+  const shownGroups = active === 'all' ? groups : groups.filter((g) => g.name === active);
+
+  const formUnit = unitShort(form.unit);
+  const perUnit = Number(form.packSize) > 0 && form.price !== '' ? Number(form.price) / Number(form.packSize) : null;
+
   return (
     <div className="page">
       <div className="page-head">
         <h1>Materials</h1>
-        <p>{loading ? 'Loading…' : materials.length + ' kinds of extras'}</p>
+        <p>
+          {loading
+            ? 'Loading…'
+            : materials.length + ' kinds of extras in ' + groups.length + (groups.length === 1 ? ' category' : ' categories')}
+        </p>
       </div>
 
       <button className="btn btn-primary desktop-add" onClick={openAdd} style={{ marginBottom: 20 }}>
@@ -113,46 +141,95 @@ export default function MaterialsPage() {
       {!loading && materials.length === 0 && !pageError && (
         <div className="empty">
           <h3>Nothing here yet</h3>
-          <p>Safety eyes, rings, ribbons, stuffing — everything that is not yarn lives here.</p>
+          <p>Safety eyes, wire, ribbons, stuffing — count them in pieces, grams or length.</p>
           <button className="btn btn-primary btn-block" onClick={openAdd}>
             Add material
           </button>
         </div>
       )}
 
-      <div className="stack list-grid">
-        {materials.map((material) => (
-          <article className="item" key={material._id}>
-            <div className="item-top">
-              <div>
-                <h3 className="item-name">{material.name}</h3>
-                <p className="item-sub">{material.type}</p>
-              </div>
-              <span className="tag">{material.quantity} left</span>
-            </div>
+      {!loading && groups.length > 1 && (
+        <div className="chips" role="tablist" aria-label="Material category">
+          <button
+            role="tab"
+            aria-selected={active === 'all'}
+            className={active === 'all' ? 'chip on' : 'chip'}
+            onClick={() => setFilter('all')}
+          >
+            All <span>{materials.length}</span>
+          </button>
+          {groups.map((group) => (
+            <button
+              key={group.name}
+              role="tab"
+              aria-selected={active === group.name}
+              className={active === group.name ? 'chip on' : 'chip'}
+              onClick={() => setFilter(group.name)}
+            >
+              {group.name} <span>{group.items.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
-            <div className="facts">
-              <div>
-                <p className="fact-label">Price each</p>
-                <p className="fact-value">{money(material.price)}</p>
-              </div>
-              <div>
-                <p className="fact-label">Stock value</p>
-                <p className="fact-value">{money(material.quantity * material.price)}</p>
-              </div>
-            </div>
+      {shownGroups.map((group) => (
+        <section key={group.name} className="group">
+          <div className="group-head">
+            <h2>{group.name}</h2>
+            <p>
+              {group.items.length} {group.items.length === 1 ? 'item' : 'items'} · worth{' '}
+              {money(round2(group.items.reduce((sum, m) => sum + m.quantity * unitPrice(m), 0)))}
+            </p>
+          </div>
 
-            <div className="item-actions">
-              <button className="btn btn-quiet" onClick={() => openEdit(material)}>
-                Edit
-              </button>
-              <button className="btn btn-danger" onClick={() => remove(material)}>
-                Delete
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+          <div className="stack list-grid">
+            {group.items.map((material) => {
+              const unit = material.unit || 'pcs';
+              return (
+                <article className="item" key={material._id}>
+                  <div className="item-top">
+                    <div>
+                      <h3 className="item-name">{material.name}</h3>
+                      <p className="item-sub">
+                        {categoryOf(material)} · by {unit === 'pcs' ? 'piece' : unitShort(unit)}
+                      </p>
+                    </div>
+                    <span className="tag">{amount(material.quantity, unit)} left</span>
+                  </div>
+
+                  <div className="facts">
+                    <div>
+                      <p className="fact-label">{unit === 'pcs' ? 'Price each' : 'Price a ' + unitShort(unit)}</p>
+                      <p className="fact-value">{money(unitPrice(material))}</p>
+                    </div>
+                    <div>
+                      <p className="fact-label">Stock value</p>
+                      <p className="fact-value">{money(material.quantity * unitPrice(material))}</p>
+                    </div>
+                    {Number(material.packSize) > 1 && (
+                      <div>
+                        <p className="fact-label">Bought as</p>
+                        <p className="fact-value">
+                          {money(material.price)} / {amount(material.packSize, unit)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="item-actions">
+                    <button className="btn btn-quiet" onClick={() => openEdit(material)}>
+                      Edit
+                    </button>
+                    <button className="btn btn-danger" onClick={() => remove(material)}>
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
 
       <button className="fab" onClick={openAdd}>
         + Material
@@ -168,46 +245,37 @@ export default function MaterialsPage() {
               id="material-name"
               className="input"
               value={form.name}
-              placeholder="Safety eyes 12 mm"
+              placeholder="Pipe cleaner wire, gold"
               onChange={(e) => update('name', e.target.value)}
             />
           </div>
 
+          <CategoryField
+            id="material-type"
+            value={form.type}
+            categories={materialCategories(materials)}
+            onChange={(value) => update('type', value)}
+          />
+
+          <UnitPicker value={form.unit} onChange={(value) => update('unit', value)} />
+
           <div className="field">
-            <label htmlFor="material-type">Type</label>
+            <label htmlFor="material-quantity">In stock ({formUnit})</label>
             <input
-              id="material-type"
+              id="material-quantity"
               className="input"
-              list="material-types"
-              value={form.type}
-              placeholder="Safety eyes"
-              onChange={(e) => update('type', e.target.value)}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              value={form.quantity}
+              placeholder={form.unit === 'g' ? '500' : form.unit === 'pcs' ? '40' : '10'}
+              onChange={(e) => update('quantity', e.target.value)}
             />
-            <datalist id="material-types">
-              <option value="Safety eyes" />
-              <option value="Keychain rings" />
-              <option value="Ribbon" />
-              <option value="Stuffing" />
-              <option value="Accessory" />
-            </datalist>
           </div>
 
           <div className="field-row">
             <div className="field">
-              <label htmlFor="material-quantity">In stock</label>
-              <input
-                id="material-quantity"
-                className="input"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                value={form.quantity}
-                placeholder="40"
-                onChange={(e) => update('quantity', e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="material-price">Price each (₹)</label>
+              <label htmlFor="material-price">Price paid (₹)</label>
               <input
                 id="material-price"
                 className="input"
@@ -215,10 +283,36 @@ export default function MaterialsPage() {
                 inputMode="decimal"
                 min="0"
                 value={form.price}
-                placeholder="8"
+                placeholder="250"
                 onChange={(e) => update('price', e.target.value)}
               />
             </div>
+            <div className="field">
+              <label htmlFor="material-pack">For how many {formUnit}</label>
+              <input
+                id="material-pack"
+                className="input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                value={form.packSize}
+                placeholder="1"
+                onChange={(e) => update('packSize', e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="hint">
+            {perUnit === null ? (
+              <>Enter what you paid and for how much, e.g. ₹250 for 500 g, or ₹8 for 1 piece.</>
+            ) : (
+              <>
+                <strong>{money(perUnit)}</strong> per {form.unit === 'pcs' ? 'piece' : formUnit}
+                {form.quantity !== '' && Number(form.quantity) > 0 && (
+                  <> · stock worth {money(round2(Number(form.quantity) * perUnit))}</>
+                )}
+              </>
+            )}
           </div>
 
           <div className="sheet-actions">

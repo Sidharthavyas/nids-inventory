@@ -1016,12 +1016,13 @@ textarea {
 
 @media (max-width: 959px) {
   .bottom-nav {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
   }
 
   .nav-link {
-    font-size: 10px;
+    font-size: 9.5px;
     gap: 3px;
+    min-width: 0;
   }
 
   .nav-link svg {
@@ -1034,4 +1035,277 @@ textarea {
   .quick-actions {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* ------------------------------------------------------------------
+   Yarn & material sections, material units, customers.
+------------------------------------------------------------------- */
+
+/* filter chips above a list */
+
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -18px 18px;
+  padding: 2px 18px 4px;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip span {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin-left: 3px;
+}
+
+.chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--cream);
+}
+
+.chip.on span {
+  color: var(--pink);
+}
+
+/* a titled section of the list, e.g. "Cotton" */
+
+.group {
+  margin-bottom: 28px;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-head h2 {
+  font-size: 21px;
+}
+
+.group-head p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.empty.slim {
+  padding: 22px 20px;
+}
+
+.empty.slim p {
+  margin-bottom: 14px;
+}
+
+.empty.slim p:last-child {
+  margin-bottom: 0;
+}
+
+/* segmented choice: measured in, by amount / by percentage */
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--cream-deep);
+  border-radius: var(--radius-field);
+}
+
+.segmented button {
+  min-height: 44px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 6px;
+}
+
+.segmented button.on {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.segmented.small {
+  margin-bottom: 14px;
+}
+
+.segmented.small button {
+  min-height: 38px;
+  font-size: 13.5px;
+}
+
+.field-follow {
+  margin-top: 10px;
+}
+
+.field-link {
+  padding: 10px 0 0;
+}
+
+/* due-date tags */
+
+.tag.soon {
+  background: #fdf1dc;
+  color: #9a6512;
+}
+
+.tag.late {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.tag.done {
+  background: #e9f3ea;
+  color: #3f7a4a;
+}
+
+.late-note {
+  color: var(--danger);
+}
+
+/* customers */
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.input.search {
+  margin-bottom: 12px;
+}
+
+.order-item {
+  margin: 12px 0 0;
+  font-size: 15px;
+  white-space: pre-line;
+}
+
+.facts + .line-note {
+  margin-top: 14px;
+}
+
+.contact {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--cream);
+  border-radius: var(--radius-field);
+  font-size: 14px;
+}
+
+.contact a {
+  color: var(--pink-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contact p {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+.contact a + p {
+  margin-top: 6px;
+}
+
+.item-actions.wrap {
+  flex-wrap: wrap;
+}
+
+.item-actions .status-btn {
+  flex-basis: 100%;
+  border-color: var(--pink);
+  color: var(--pink-deep);
+}
+
+/* paste-from-sheet import */
+
+.sheet-intro {
+  margin: -6px 0 18px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+}
+
+.input.textarea.paste {
+  min-height: 140px;
+  font-size: 14px;
+}
+
+.import-count {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.import-list {
+  display: grid;
+  gap: 8px;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+.import-row {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 12px 14px;
+  display: grid;
+  gap: 2px;
+}
+
+.import-row.skip {
+  opacity: 0.6;
+}
+
+.import-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.import-row p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.import-row small {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.import-row small.warn {
+  color: var(--danger);
+}
+
+.import-row small.soft-warn {
+  color: #9a6512;
 }

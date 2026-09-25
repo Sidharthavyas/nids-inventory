@@ -34,6 +34,7 @@ app/
   yarn/page.js         yarn list + add/edit form
   materials/page.js    materials list + add/edit form
   products/page.js     products list + add/edit form
+  customers/page.js    customer orders, due dates, paste-from-sheet import
   api/
     yarns/route.js          GET list, POST create, and the shared validator
     yarns/[id]/route.js     GET one, PUT update, DELETE
@@ -41,17 +42,25 @@ app/
     materials/[id]/route.js GET one, PUT update, DELETE
     products/route.js       GET list, POST create (deducts yarn), cost helper
     products/[id]/route.js  GET one, PUT update (re-deducts), DELETE (returns yarn)
+    customers/route.js      GET list, POST one order or { rows } to import many
+    customers/[id]/route.js GET one, PUT update, PATCH status, DELETE
     dashboard/route.js      totals for the dashboard
 components/
   Nav.js               bottom bar on phones, side rail on desktop
   Sheet.js             form container: bottom sheet on phones, dialog on desktop
   Toast.js             short success message
+  MaterialLines.js     material rows in product/ongoing forms (by amount or %)
+  YarnTypeField.js     Acrylic / Cotton / T-shirt yarn / Other picker
+  CategoryField.js     material category picker with "create new"
+  UnitPicker.js        pieces / grams / metres / centimetres
 lib/
   mongodb.js           cached connection, safe for serverless
   helpers.js           rounding, validation helpers, ₹ and gram formatting
   api.js               fetch wrapper used by the pages
+  categories.js        yarn groups, material units and categories
+  customers.js         due-date status, date reading, sheet paste parser
 models/
-  Yarn.js  Material.js  Product.js
+  Yarn.js  Material.js  Product.js  Ongoing.js  Expense.js  Customer.js
 ```
 
 ## How the numbers work
@@ -88,6 +97,26 @@ yarnCost = yarnQuantityUsed × (price / weight)
 ```
 
 A 25 g piece from a ₹120 / 100 g ball costs ₹30. You never type the yarn price into the product form; it comes from the yarn document.
+
+## Yarn sections
+
+The Yarn tab is split into Acrylic, Cotton, T-shirt yarn and Other. The section comes from the yarn's type, so older entries like "milk cotton" still land under Cotton. Anything else (wool, velvet…) goes under Other.
+
+## Materials: units and categories
+
+Each material is measured in pieces, grams, metres or centimetres. You enter what you paid and for how much (₹250 for 500 g, ₹40 for 10 m, ₹8 for 1 piece), and the price per unit is worked out from that. Older materials with no unit are treated as pieces at their old price each.
+
+Categories come from a starting list (safety eyes, wire, stuffing…) plus any you create with "+ Create new category"; once a material uses a new category it appears in the list. "Other" is always there.
+
+In product and ongoing forms, a material measured in grams or length can be used by amount (e.g. 1.5 m) or by percentage of what is left (e.g. 10% of 500 g = 50 g), the same way yarn works. Pieces are always by count.
+
+## Customers
+
+Each order holds: order date, name, item name, advance paid, price, phone, address, due date (promised to the customer), complete by (your own target date), delivery charge, packaging and a status (Pending → Completed → Delivered).
+
+Balance = price − advance paid. Delivery and packaging are shown separately and are not added to the balance.
+
+Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe.
 
 ## Validation
 

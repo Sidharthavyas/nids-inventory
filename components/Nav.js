@@ -9,6 +9,7 @@ const links = [
   { href: '/materials', label: 'Materials' },
   { href: '/products', label: 'Products' },
   { href: '/ongoing', label: 'Ongoing' },
+  { href: '/customers', label: 'Customers' },
   { href: '/expenses', label: 'Expenses' },
 ];
 
@@ -53,6 +54,15 @@ function Icon({ name }) {
       <svg {...common}>
         <circle cx="12" cy="12" r="8" />
         <path d="M12 8v4l2.7 1.7M5.8 5.8 4.5 4.5M18.2 5.8l1.3-1.3" />
+      </svg>
+    );
+  }
+
+  if (name === 'Customers') {
+    return (
+      <svg {...common}>
+        <circle cx="9" cy="8.5" r="3.2" />
+        <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.3c1.7.6 2.8 2.2 3.1 4.7" />
       </svg>
     );
   }

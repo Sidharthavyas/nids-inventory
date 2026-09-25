@@ -2,11 +2,15 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { materialCategories, unitShort } from '@/lib/categories';
+import YarnTypeField from '@/components/YarnTypeField';
+import CategoryField from '@/components/CategoryField';
+import UnitPicker from '@/components/UnitPicker';
 
 const yarnBlank = { name: '', type: '', color: '', weight: '100', price: '', quantity: '' };
-const materialBlank = { name: '', type: '', quantity: '', price: '' };
+const materialBlank = { name: '', type: '', unit: 'pcs', quantity: '', price: '', packSize: '1' };
 
-export default function QuickStockCreate({ kind, onCreated, onCancel }) {
+export default function QuickStockCreate({ kind, onCreated, onCancel, materials = [] }) {
   const [form, setForm] = useState(kind === 'yarn' ? yarnBlank : materialBlank);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -32,28 +36,34 @@ export default function QuickStockCreate({ kind, onCreated, onCancel }) {
   }
 
   if (kind === 'material') {
+    const unit = unitShort(form.unit);
     return (
       <div className="quick-create">
         <h4>Create material here</h4>
         {error && <div className="form-error">{error}</div>}
-        <div className="field-row">
-          <div className="field">
-            <label>Name</label>
-            <input className="input" value={form.name} placeholder="Safety eyes" onChange={(e) => update('name', e.target.value)} />
-          </div>
-          <div className="field">
-            <label>Type</label>
-            <input className="input" value={form.type} placeholder="Accessory" onChange={(e) => update('type', e.target.value)} />
-          </div>
+        <div className="field">
+          <label>Name</label>
+          <input className="input" value={form.name} placeholder="Safety eyes 12 mm" onChange={(e) => update('name', e.target.value)} />
+        </div>
+        <CategoryField
+          id="quick-material-category"
+          value={form.type}
+          categories={materialCategories(materials)}
+          onChange={(value) => update('type', value)}
+        />
+        <UnitPicker value={form.unit} onChange={(value) => update('unit', value)} />
+        <div className="field">
+          <label>In stock ({unit})</label>
+          <input className="input" type="number" inputMode="decimal" min="0" value={form.quantity} placeholder="20" onChange={(e) => update('quantity', e.target.value)} />
         </div>
         <div className="field-row">
           <div className="field">
-            <label>Quantity</label>
-            <input className="input" type="number" inputMode="decimal" min="0" value={form.quantity} placeholder="20" onChange={(e) => update('quantity', e.target.value)} />
+            <label>Price (₹)</label>
+            <input className="input" type="number" inputMode="decimal" min="0" value={form.price} placeholder="5" onChange={(e) => update('price', e.target.value)} />
           </div>
           <div className="field">
-            <label>Price each (₹)</label>
-            <input className="input" type="number" inputMode="decimal" min="0" value={form.price} placeholder="5" onChange={(e) => update('price', e.target.value)} />
+            <label>For ({unit})</label>
+            <input className="input" type="number" inputMode="decimal" min="0" value={form.packSize} placeholder="1" onChange={(e) => update('packSize', e.target.value)} />
           </div>
         </div>
         <div className="quick-create-actions">
@@ -72,15 +82,10 @@ export default function QuickStockCreate({ kind, onCreated, onCancel }) {
         <label>Name</label>
         <input className="input" value={form.name} placeholder="Cotton yarn" onChange={(e) => update('name', e.target.value)} />
       </div>
-      <div className="field-row">
-        <div className="field">
-          <label>Type</label>
-          <input className="input" value={form.type} placeholder="Cotton" onChange={(e) => update('type', e.target.value)} />
-        </div>
-        <div className="field">
-          <label>Colour</label>
-          <input className="input" value={form.color} placeholder="Baby pink" onChange={(e) => update('color', e.target.value)} />
-        </div>
+      <YarnTypeField id="quick-yarn-type" value={form.type} onChange={(value) => update('type', value)} />
+      <div className="field">
+        <label>Colour</label>
+        <input className="input" value={form.color} placeholder="Baby pink" onChange={(e) => update('color', e.target.value)} />
       </div>
       <div className="field-row">
         <div className="field">

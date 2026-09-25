@@ -16,6 +16,10 @@ const OngoingMaterialSchema = new mongoose.Schema(
   {
     materialId: { type: mongoose.Schema.Types.ObjectId, ref: 'Material', required: true },
     materialName: { type: String, required: true },
+    unit: { type: String, default: 'pcs' },
+    // 'amount' = a fixed number of pieces/grams/metres, 'percent' = a share of what was left.
+    usageMode: { type: String, enum: ['amount', 'percent'], default: 'amount' },
+    percentageUsed: { type: Number, min: 0, max: 100, default: null },
     quantityUsed: { type: Number, required: true, min: 0 },
     cost: { type: Number, required: true, min: 0 },
   },

@@ -4,17 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { money, grams } from '@/lib/helpers';
+import { amount } from '@/lib/categories';
+import { formatDate } from '@/lib/customers';
 
 // One row of the stock list: a bar split into what is left and what products took.
 function StockRow({ name, detail, left, used, started, uses, unit }) {
   const leftShare = started > 0 ? (left / started) * 100 : 0;
+  const show = (value) => (unit === 'g' ? grams(value) : amount(value, unit));
 
   return (
     <div className="stock-row">
       <div className="stock-head">
         <span className="stock-name">{name}</span>
         <span className="stock-left">
-          {unit === 'g' ? grams(left) : left} left
+          {show(left)} left
         </span>
       </div>
 
@@ -25,12 +28,12 @@ function StockRow({ name, detail, left, used, started, uses, unit }) {
       <p className="stock-note">
         {detail ? detail + ' · ' : ''}
         {used > 0
-          ? (unit === 'g' ? grams(used) : used) +
+          ? show(used) +
             ' used in ' +
             uses +
             (uses === 1 ? ' item' : ' items')
           : 'nothing used yet'}
-        {started > 0 ? ' · started at ' + (unit === 'g' ? grams(started) : started) : ''}
+        {started > 0 ? ' · started at ' + show(started) : ''}
       </p>
     </div>
   );
@@ -103,6 +106,11 @@ export default function DashboardPage() {
                 <span className="pill">
                   <strong>{data.yarn.types}</strong> types
                 </span>
+                {(data.yarn.groups || []).map((group) => (
+                  <span className="pill" key={group.key}>
+                    <strong>{group.left.toLocaleString('en-IN')} g</strong> {group.label.toLowerCase()}
+                  </span>
+                ))}
                 {data.yarn.lowStock > 0 && (
                   <span className="pill warn">
                     <strong>{data.yarn.lowStock}</strong> under 50 g
@@ -160,7 +168,7 @@ export default function DashboardPage() {
                       used={row.used}
                       started={row.started}
                       uses={row.uses}
-                      unit="pcs"
+                      unit={row.unit}
                     />
                   ))}
                 </div>
@@ -183,6 +191,52 @@ export default function DashboardPage() {
                 <p className="tile-note">yarn and materials</p>
               </div>
             </div>
+
+            {data.customers && (
+              <>
+                <h2 className="section-title">Customer orders</h2>
+                <div className="tiles">
+                  <div className="tile">
+                    <p className="tile-label">Open orders</p>
+                    <p className="tile-value">{data.customers.open}</p>
+                    {data.customers.overdue > 0 && (
+                      <p className="tile-note late-note">{data.customers.overdue} overdue</p>
+                    )}
+                  </div>
+                  <div className="tile">
+                    <p className="tile-label">Due this week</p>
+                    <p className="tile-value">{data.customers.dueThisWeek}</p>
+                  </div>
+                  <div className="tile">
+                    <p className="tile-label">To collect</p>
+                    <p className="tile-value">{money(data.customers.toCollect)}</p>
+                    <p className="tile-note">balance after advances</p>
+                  </div>
+                </div>
+
+                {data.customers.upcoming.length > 0 && (
+                  <div className="stack" style={{ marginTop: 14 }}>
+                    {data.customers.upcoming.map((c) => (
+                      <div className="item" key={c.id}>
+                        <div className="item-top">
+                          <div>
+                            <h3 className="item-name">{c.name}</h3>
+                            <p className="item-sub">
+                              {c.itemName.split('\n')[0]} · due {formatDate(c.dueDate)}
+                              {c.completionDate ? ' · finish by ' + formatDate(c.completionDate) : ''}
+                            </p>
+                          </div>
+                          <span className={'tag ' + c.due.tone}>{c.due.label}</span>
+                        </div>
+                      </div>
+                    ))}
+                    <Link href="/customers" className="btn btn-quiet btn-block">
+                      View customers
+                    </Link>
+                  </div>
+                )}
+              </>
+            )}
 
             <h2 className="section-title">Ongoing making</h2>
             <div className="tiles">

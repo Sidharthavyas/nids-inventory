@@ -3,6 +3,7 @@ import Material from '@/models/Material';
 import Expense from '@/models/Expense';
 import { fail, serverError, round2 } from '@/lib/helpers';
 import { validateMaterial } from '@/lib/validation';
+import { amount, unitPrice } from '@/lib/categories';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export async function POST(request) {
 
     await connectDB();
     const material = await Material.create(data);
-    const purchaseAmount = round2(data.quantity * data.price);
+    const purchaseAmount = round2(data.quantity * unitPrice(data));
 
     if (purchaseAmount > 0) {
       try {
@@ -33,7 +34,7 @@ export async function POST(request) {
           description: data.name,
           amount: purchaseAmount,
           purchasedAt: new Date(),
-          note: data.quantity + ' units added to stock',
+          note: amount(data.quantity, data.unit) + ' added to stock',
           sourceType: 'material',
           sourceId: material._id,
         });

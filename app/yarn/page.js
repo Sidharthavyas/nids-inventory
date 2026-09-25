@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import { api } from '@/lib/api';
-import { money, grams } from '@/lib/helpers';
+import { money, grams, round2 } from '@/lib/helpers';
+import { YARN_GROUPS, groupYarns } from '@/lib/categories';
+import YarnTypeField from '@/components/YarnTypeField';
 
 const emptyForm = { name: '', type: '', color: '', weight: '100', price: '', quantity: '' };
 
@@ -19,6 +21,7 @@ export default function YarnPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,7 +41,9 @@ export default function YarnPage() {
 
   function openAdd() {
     setEditingId(null);
-    setForm(emptyForm);
+    // Adding from inside a section starts the form on that yarn type.
+    const group = YARN_GROUPS.find((g) => g.key === filter);
+    setForm({ ...emptyForm, type: group && group.type ? group.type : '' });
     setFormError('');
     setOpen(true);
   }
@@ -92,6 +97,11 @@ export default function YarnPage() {
     }
   }
 
+  const groups = groupYarns(yarns);
+  // "All" shows every type that has yarn; a single type shows even when empty.
+  const shownGroups =
+    filter === 'all' ? groups.filter((g) => g.items.length > 0) : groups.filter((g) => g.key === filter);
+
   return (
     <div className="page">
       <div className="page-head">
@@ -122,49 +132,58 @@ export default function YarnPage() {
         </div>
       )}
 
-      <div className="stack list-grid">
-        {yarns.map((yarn) => (
-          <article className="item" key={yarn._id}>
-            <div className="item-top">
-              <div>
-                <h3 className="item-name">{yarn.name}</h3>
-                <p className="item-sub">
-                  {yarn.color} · {yarn.type}
-                </p>
-              </div>
-              <span className="tag">{grams(yarn.quantity)} left</span>
+      {!loading && yarns.length > 0 && (
+        <div className="chips" role="tablist" aria-label="Yarn type">
+          <button
+            role="tab"
+            aria-selected={filter === 'all'}
+            className={filter === 'all' ? 'chip on' : 'chip'}
+            onClick={() => setFilter('all')}
+          >
+            All <span>{yarns.length}</span>
+          </button>
+          {groups.map((group) => (
+            <button
+              key={group.key}
+              role="tab"
+              aria-selected={filter === group.key}
+              className={filter === group.key ? 'chip on' : 'chip'}
+              onClick={() => setFilter(group.key)}
+            >
+              {group.label} <span>{group.items.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!loading &&
+        yarns.length > 0 &&
+        shownGroups.map((group) => (
+          <section key={group.key} className="group">
+            <div className="group-head">
+              <h2>{group.label}</h2>
+              <p>
+                {group.items.length} {group.items.length === 1 ? 'yarn' : 'yarns'} ·{' '}
+                {grams(round2(group.items.reduce((sum, y) => sum + y.quantity, 0)))} left
+              </p>
             </div>
 
-            <div className="facts">
-              <div>
-                <p className="fact-label">Ball weight</p>
-                <p className="fact-value">{grams(yarn.weight)}</p>
+            {group.items.length === 0 ? (
+              <div className="empty slim">
+                <p>No {group.label.toLowerCase()} in your basket yet.</p>
+                <button className="btn btn-quiet" onClick={openAdd}>
+                  Add {group.key === 'other' ? 'yarn' : group.label.toLowerCase()}
+                </button>
               </div>
-              <div>
-                <p className="fact-label">Price a ball</p>
-                <p className="fact-value">{money(yarn.price)}</p>
+            ) : (
+              <div className="stack list-grid">
+                {group.items.map((yarn) => (
+                  <YarnCard key={yarn._id} yarn={yarn} onEdit={openEdit} onDelete={remove} />
+                ))}
               </div>
-              <div>
-                <p className="fact-label">Price a gram</p>
-                <p className="fact-value">{money(yarn.price / yarn.weight)}</p>
-              </div>
-              <div>
-                <p className="fact-label">Stock value</p>
-                <p className="fact-value">{money((yarn.quantity * yarn.price) / yarn.weight)}</p>
-              </div>
-            </div>
-
-            <div className="item-actions">
-              <button className="btn btn-quiet" onClick={() => openEdit(yarn)}>
-                Edit
-              </button>
-              <button className="btn btn-danger" onClick={() => remove(yarn)}>
-                Delete
-              </button>
-            </div>
-          </article>
+            )}
+          </section>
         ))}
-      </div>
 
       <button className="fab" onClick={openAdd}>
         + Yarn
@@ -185,25 +204,7 @@ export default function YarnPage() {
             />
           </div>
 
-          <div className="field">
-            <label htmlFor="yarn-type">Type</label>
-            <input
-              id="yarn-type"
-              className="input"
-              list="yarn-types"
-              value={form.type}
-              placeholder="Cotton"
-              onChange={(e) => update('type', e.target.value)}
-            />
-            <datalist id="yarn-types">
-              <option value="Cotton" />
-              <option value="Acrylic" />
-              <option value="Wool" />
-              <option value="Velvet" />
-              <option value="Chenille" />
-              <option value="Blend" />
-            </datalist>
-          </div>
+          <YarnTypeField id="yarn-type" value={form.type} onChange={(value) => update('type', value)} />
 
           <div className="field">
             <label htmlFor="yarn-color">Colour</label>
@@ -271,5 +272,49 @@ export default function YarnPage() {
 
       <Toast message={toast} onDone={() => setToast('')} />
     </div>
+  );
+}
+
+function YarnCard({ yarn, onEdit, onDelete }) {
+  return (
+    <article className="item">
+      <div className="item-top">
+        <div>
+          <h3 className="item-name">{yarn.name}</h3>
+          <p className="item-sub">
+            {yarn.color} · {yarn.type}
+          </p>
+        </div>
+        <span className="tag">{grams(yarn.quantity)} left</span>
+      </div>
+
+      <div className="facts">
+        <div>
+          <p className="fact-label">Ball weight</p>
+          <p className="fact-value">{grams(yarn.weight)}</p>
+        </div>
+        <div>
+          <p className="fact-label">Price a ball</p>
+          <p className="fact-value">{money(yarn.price)}</p>
+        </div>
+        <div>
+          <p className="fact-label">Price a gram</p>
+          <p className="fact-value">{money(yarn.price / yarn.weight)}</p>
+        </div>
+        <div>
+          <p className="fact-label">Stock value</p>
+          <p className="fact-value">{money((yarn.quantity * yarn.price) / yarn.weight)}</p>
+        </div>
+      </div>
+
+      <div className="item-actions">
+        <button className="btn btn-quiet" onClick={() => onEdit(yarn)}>
+          Edit
+        </button>
+        <button className="btn btn-danger" onClick={() => onDelete(yarn)}>
+          Delete
+        </button>
+      </div>
+    </article>
   );
 }

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import QuickStockCreate from '@/components/QuickStockCreate';
+import YarnOptions from '@/components/YarnOptions';
+import MaterialLines, { materialRowsFrom, materialRowsCost, usedText, blankMaterialRow } from '@/components/MaterialLines';
 import { api } from '@/lib/api';
 import { grams, money, round2 } from '@/lib/helpers';
 
@@ -99,10 +101,7 @@ export default function OngoingPage() {
         yarnId: String(line.yarnId),
         percentageUsed: String(line.percentageUsed),
       })),
-      materials: (work.materials || []).map((line) => ({
-        materialId: String(line.materialId),
-        quantityUsed: String(line.quantityUsed),
-      })),
+      materials: materialRowsFrom(work.materials),
       updateNote: '',
     });
     setFormError('');
@@ -139,12 +138,6 @@ export default function OngoingPage() {
     return round2(yarn.quantity + (old ? old.quantityUsed : 0));
   }
 
-  function availableMaterial(material) {
-    if (!material) return 0;
-    const old = editing && (editing.materials || []).find((line) => String(line.materialId) === material._id);
-    return round2(material.quantity + (old ? old.quantityUsed : 0));
-  }
-
   const yarnPreview = form.yarns.map((row) => {
     const yarn = yarns.find((item) => item._id === row.yarnId);
     if (!yarn) return null;
@@ -160,23 +153,8 @@ export default function OngoingPage() {
     };
   });
 
-  const materialPreview = form.materials.map((row) => {
-    const material = materials.find((item) => item._id === row.materialId);
-    if (!material) return null;
-    const available = availableMaterial(material);
-    const quantity = Number(row.quantityUsed);
-    const valid = Number.isFinite(quantity) && quantity > 0;
-    return {
-      material,
-      available,
-      quantity: valid ? round2(quantity) : null,
-      cost: valid ? round2(quantity * material.price) : null,
-      short: valid && quantity > available,
-    };
-  });
-
   const yarnCost = round2(yarnPreview.reduce((sum, row) => sum + (row?.cost || 0), 0));
-  const materialCost = round2(materialPreview.reduce((sum, row) => sum + (row?.cost || 0), 0));
+  const materialCost = materialRowsCost(form.materials, materials, editing);
   const amountLeft = round2(Math.max(0, Number(form.orderAmount || 0) - Number(form.amountPaid || 0)));
 
   function selectNewYarn(item) {
@@ -198,7 +176,7 @@ export default function OngoingPage() {
       const rows = [...current.materials];
       const emptyIndex = rows.findIndex((row) => !row.materialId);
       if (emptyIndex >= 0) rows[emptyIndex] = { ...rows[emptyIndex], materialId: item._id };
-      else rows.push({ materialId: item._id, quantityUsed: '' });
+      else rows.push({ ...blankMaterialRow, materialId: item._id });
       return { ...current, materials: rows };
     });
     setQuickMaterial(false);
@@ -263,7 +241,7 @@ export default function OngoingPage() {
       </div>
 
       {pageQuick === 'yarn' && <QuickStockCreate kind="yarn" onCreated={addPageYarn} onCancel={() => setPageQuick('')} />}
-      {pageQuick === 'material' && <QuickStockCreate kind="material" onCreated={addPageMaterial} onCancel={() => setPageQuick('')} />}
+      {pageQuick === 'material' && <QuickStockCreate kind="material" materials={materials} onCreated={addPageMaterial} onCancel={() => setPageQuick('')} />}
 
       {pageError && <div className="notice">{pageError}</div>}
 
@@ -304,7 +282,7 @@ export default function OngoingPage() {
                 ))}
                 {(work.materials || []).map((line) => (
                   <div className="used-row material" key={String(line.materialId)}>
-                    <span>{line.materialName}<small> ×{line.quantityUsed}</small></span>
+                    <span>{line.materialName}<small> {usedText(line)}</small></span>
                     <span>{money(line.cost)}</span>
                   </div>
                 ))}
@@ -408,7 +386,7 @@ export default function OngoingPage() {
                   <label>Yarn {index + 1}</label>
                   <select className="input" value={row.yarnId} onChange={(e) => updateRow('yarns', index, 'yarnId', e.target.value)}>
                     <option value="">Choose a yarn</option>
-                    {yarns.map((yarn) => <option key={yarn._id} value={yarn._id}>{yarn.name} · {yarn.color} ({grams(yarn.quantity)} left)</option>)}
+                    <YarnOptions yarns={yarns} />
                   </select>
                 </div>
                 <div className="field" style={{ marginBottom: 0 }}>
@@ -427,29 +405,15 @@ export default function OngoingPage() {
             <button className="text-button" onClick={() => setQuickMaterial((value) => !value)}>+ Create material</button>
           </div>
 
-          {quickMaterial && <QuickStockCreate kind="material" onCreated={selectNewMaterial} onCancel={() => setQuickMaterial(false)} />}
+          {quickMaterial && <QuickStockCreate kind="material" materials={materials} onCreated={selectNewMaterial} onCancel={() => setQuickMaterial(false)} />}
 
-          {form.materials.map((row, index) => {
-            const preview = materialPreview[index];
-            return (
-              <div className="line" key={'material-' + index}>
-                <div className="field">
-                  <label>Material {index + 1}</label>
-                  <select className="input" value={row.materialId} onChange={(e) => updateRow('materials', index, 'materialId', e.target.value)}>
-                    <option value="">Choose a material</option>
-                    {materials.map((material) => <option key={material._id} value={material._id}>{material.name} ({material.quantity} left)</option>)}
-                  </select>
-                </div>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label>How many</label>
-                  <input className="input" type="number" inputMode="decimal" min="0" value={row.quantityUsed} placeholder="2" onChange={(e) => updateRow('materials', index, 'quantityUsed', e.target.value)} />
-                </div>
-                {preview && <p className={preview.short ? 'line-note short' : 'line-note'}>{preview.quantity === null ? preview.available + ' available' : preview.short ? 'Only ' + preview.available + ' available' : 'Costs ' + money(preview.cost) + ' · leaves ' + round2(preview.available - preview.quantity)}</p>}
-                <button className="line-remove" onClick={() => removeRow('materials', index)}>Remove this material</button>
-              </div>
-            );
-          })}
-          <button className="add-line" onClick={() => addRow('materials', { materialId: '', quantityUsed: '' })}>+ Add material usage</button>
+          <MaterialLines
+            rows={form.materials}
+            materials={materials}
+            editing={editing}
+            onChange={(rows) => update('materials', rows)}
+            addLabel="+ Add material usage"
+          />
 
           <div className="summary">
             <div className="summary-row"><span>Yarn cost used</span><span>{money(yarnCost)}</span></div>
@@ -490,7 +454,7 @@ export default function OngoingPage() {
           <h3 className="subhead">Stock used</h3>
           <div className="used-list view-used-list">
             {(viewing.yarns || []).map((line) => <div className="used-row" key={String(line.yarnId)}><span>{line.yarnName}<small> {line.percentageUsed}%</small></span><span>{grams(line.quantityUsed)} · {money(line.cost)}</span></div>)}
-            {(viewing.materials || []).map((line) => <div className="used-row material" key={String(line.materialId)}><span>{line.materialName}<small> ×{line.quantityUsed}</small></span><span>{money(line.cost)}</span></div>)}
+            {(viewing.materials || []).map((line) => <div className="used-row material" key={String(line.materialId)}><span>{line.materialName}<small> {usedText(line)}</small></span><span>{money(line.cost)}</span></div>)}
             {(viewing.yarns || []).length === 0 && (viewing.materials || []).length === 0 && <p className="item-sub">No stock usage yet.</p>}
           </div>
 

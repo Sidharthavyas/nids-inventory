@@ -1,0 +1,522 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Sheet from '@/components/Sheet';
+import Toast from '@/components/Toast';
+import { api } from '@/lib/api';
+import { money, round2 } from '@/lib/helpers';
+import { validateCustomer } from '@/lib/validation';
+import {
+  CUSTOMER_STATUSES,
+  balance,
+  completionWarnings,
+  customerKey,
+  dueInfo,
+  formatDate,
+  rowsFromSheet,
+  toISODate,
+  todayISO,
+} from '@/lib/customers';
+
+const emptyForm = {
+  orderDate: '',
+  name: '',
+  phone: '',
+  address: '',
+  itemName: '',
+  price: '',
+  advancePaid: '0',
+  deliveryCharge: '0',
+  packaging: '0',
+  dueDate: '',
+  completionDate: '',
+  status: 'Pending',
+};
+
+const nextStatus = { Pending: 'Completed', Completed: 'Delivered' };
+
+// Open orders by the nearest due date first; orders without a due date go last.
+function byDue(a, b) {
+  const da = toISODate(a.dueDate) || '9999';
+  const db = toISODate(b.dueDate) || '9999';
+  return da.localeCompare(db);
+}
+
+function telHref(phone) {
+  const digits = String(phone || '').replace(/[^\d+]/g, '');
+  return digits ? 'tel:' + digits : null;
+}
+
+export default function CustomersPage() {
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [toast, setToast] = useState('');
+
+  const [filter, setFilter] = useState('open');
+  const [search, setSearch] = useState('');
+
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const [importing, setImporting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importSaving, setImportSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setPageError('');
+    try {
+      setCustomers(await api('/api/customers'));
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  function openAdd() {
+    setEditingId(null);
+    setForm({ ...emptyForm, orderDate: todayISO() });
+    setFormError('');
+    setOpen(true);
+  }
+
+  function openEdit(customer) {
+    setEditingId(customer._id);
+    setForm({
+      orderDate: toISODate(customer.orderDate),
+      name: customer.name || '',
+      phone: customer.phone || '',
+      address: customer.address || '',
+      itemName: customer.itemName || '',
+      price: String(customer.price ?? ''),
+      advancePaid: String(customer.advancePaid ?? 0),
+      deliveryCharge: String(customer.deliveryCharge ?? 0),
+      packaging: String(customer.packaging ?? 0),
+      dueDate: toISODate(customer.dueDate),
+      completionDate: toISODate(customer.completionDate),
+      status: customer.status || 'Pending',
+    });
+    setFormError('');
+    setOpen(true);
+  }
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    setFormError('');
+    try {
+      if (editingId) {
+        await api('/api/customers/' + editingId, { method: 'PUT', body: JSON.stringify(form) });
+        setToast('Customer updated');
+      } else {
+        await api('/api/customers', { method: 'POST', body: JSON.stringify(form) });
+        setToast('Customer added');
+      }
+      setOpen(false);
+      load();
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setStatus(customer, status) {
+    try {
+      await api('/api/customers/' + customer._id, { method: 'PATCH', body: JSON.stringify({ status }) });
+      setToast(customer.name + ' marked ' + status.toLowerCase());
+      load();
+    } catch (error) {
+      setPageError(error.message);
+    }
+  }
+
+  async function remove(customer) {
+    if (!window.confirm('Delete the order for ' + customer.name + '?')) return;
+    try {
+      await api('/api/customers/' + customer._id, { method: 'DELETE' });
+      setToast('Customer deleted');
+      load();
+    } catch (error) {
+      setPageError(error.message);
+    }
+  }
+
+  // ---------- import ----------
+
+  const existingKeys = useMemo(() => new Set(customers.map(customerKey)), [customers]);
+
+  const preview = useMemo(() => {
+    const { rows } = rowsFromSheet(pasted);
+    return rows.map((row) => {
+      const { error } = validateCustomer(row.values);
+      const duplicate = existingKeys.has(customerKey(row.values));
+      return { ...row, error, duplicate };
+    });
+  }, [pasted, existingKeys]);
+
+  const ready = preview.filter((row) => !row.error && !row.duplicate);
+
+  function openImport() {
+    setPasted('');
+    setImportError('');
+    setImporting(true);
+  }
+
+  async function runImport() {
+    setImportSaving(true);
+    setImportError('');
+    try {
+      const result = await api('/api/customers', {
+        method: 'POST',
+        body: JSON.stringify({ rows: ready.map((row) => row.values) }),
+      });
+      setImporting(false);
+      setToast(result.imported + (result.imported === 1 ? ' order imported' : ' orders imported'));
+      load();
+    } catch (error) {
+      setImportError(error.message);
+    } finally {
+      setImportSaving(false);
+    }
+  }
+
+  // ---------- list ----------
+
+  const today = todayISO();
+  const openOrders = customers.filter((c) => c.status !== 'Delivered');
+  const toCollect = round2(openOrders.reduce((sum, c) => sum + balance(c), 0));
+
+  const query = search.trim().toLowerCase();
+  const shown = customers
+    .filter((c) => {
+      if (filter === 'open' && c.status === 'Delivered') return false;
+      if (filter === 'delivered' && c.status !== 'Delivered') return false;
+      if (!query) return true;
+      return [c.name, c.itemName, c.phone, c.address].some((v) => String(v || '').toLowerCase().includes(query));
+    })
+    .sort((a, b) => (filter === 'delivered' ? -byDue(a, b) : byDue(a, b)));
+
+  const formWarnings = completionWarnings(
+    { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
+    today
+  );
+  const formBalance = balance({ price: form.price, advancePaid: form.advancePaid });
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Customers</h1>
+        <p>
+          {loading
+            ? 'Loading…'
+            : openOrders.length + (openOrders.length === 1 ? ' open order' : ' open orders') + ' · ' + money(toCollect) + ' to collect'}
+        </p>
+      </div>
+
+      <div className="action-row">
+        <button className="btn btn-primary" onClick={openAdd}>+ Customer</button>
+        <button className="btn btn-quiet" onClick={openImport}>Paste from sheet</button>
+      </div>
+
+      {pageError && <div className="notice">{pageError}</div>}
+
+      {loading && (
+        <div className="stack">
+          <div className="skeleton" style={{ height: 168 }} />
+          <div className="skeleton" style={{ height: 168 }} />
+        </div>
+      )}
+
+      {!loading && customers.length === 0 && !pageError && (
+        <div className="empty">
+          <h3>No customer orders yet</h3>
+          <p>Add orders one by one, or copy the rows from your order sheet and paste them in.</p>
+          <button className="btn btn-primary btn-block" onClick={openImport}>
+            Paste from sheet
+          </button>
+        </div>
+      )}
+
+      {!loading && customers.length > 0 && (
+        <>
+          <input
+            className="input search"
+            type="search"
+            value={search}
+            placeholder="Search name, item, phone or address"
+            aria-label="Search customers"
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <div className="chips" role="tablist" aria-label="Order status">
+            {[
+              ['open', 'Open', openOrders.length],
+              ['delivered', 'Delivered', customers.length - openOrders.length],
+              ['all', 'All', customers.length],
+            ].map(([key, label, count]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={filter === key}
+                className={filter === key ? 'chip on' : 'chip'}
+                onClick={() => setFilter(key)}
+              >
+                {label} <span>{count}</span>
+              </button>
+            ))}
+          </div>
+
+          {shown.length === 0 && (
+            <div className="empty slim">
+              <p>{query ? 'No orders match "' + search.trim() + '".' : 'Nothing in this list.'}</p>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="stack list-grid">
+        {shown.map((c) => {
+          const due = dueInfo(c, today);
+          const warnings = completionWarnings(c, today);
+          const tel = telHref(c.phone);
+          return (
+            <article className="item" key={c._id}>
+              <div className="item-top">
+                <div>
+                  <h3 className="item-name">{c.name}</h3>
+                  <p className="item-sub">
+                    {c.orderDate ? 'Ordered ' + formatDate(c.orderDate) : 'No order date'} · {c.status}
+                  </p>
+                </div>
+                <span className={'tag ' + due.tone}>{due.label}</span>
+              </div>
+
+              <p className="order-item">{c.itemName}</p>
+
+              <div className="facts">
+                <div>
+                  <p className="fact-label">Price</p>
+                  <p className="fact-value">{money(c.price)}</p>
+                </div>
+                <div>
+                  <p className="fact-label">Advance paid</p>
+                  <p className="fact-value">{money(c.advancePaid)}</p>
+                </div>
+                <div>
+                  <p className="fact-label">Balance</p>
+                  <p className="fact-value">{money(balance(c))}</p>
+                </div>
+                <div>
+                  <p className="fact-label">Delivery · packaging</p>
+                  <p className="fact-value">
+                    {money(c.deliveryCharge)} · {money(c.packaging)}
+                  </p>
+                </div>
+                <div>
+                  <p className="fact-label">Due date</p>
+                  <p className="fact-value">{formatDate(c.dueDate)}</p>
+                </div>
+                <div>
+                  <p className="fact-label">Complete by</p>
+                  <p className="fact-value">{formatDate(c.completionDate)}</p>
+                </div>
+              </div>
+
+              {c.status !== 'Delivered' && warnings.length > 0 && (
+                <p className="line-note short">{warnings.join('. ')}</p>
+              )}
+
+              {(c.phone || c.address) && (
+                <div className="contact">
+                  {c.phone && (tel ? <a href={tel}>{c.phone}</a> : <span>{c.phone}</span>)}
+                  {c.address && <p className="preline">{c.address}</p>}
+                </div>
+              )}
+
+              <div className="item-actions wrap">
+                {nextStatus[c.status] && (
+                  <button className="btn btn-quiet status-btn" onClick={() => setStatus(c, nextStatus[c.status])}>
+                    Mark {nextStatus[c.status].toLowerCase()}
+                  </button>
+                )}
+                <button className="btn btn-quiet" onClick={() => openEdit(c)}>
+                  Edit
+                </button>
+                <button className="btn btn-danger" onClick={() => remove(c)}>
+                  Delete
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <button className="fab" onClick={openAdd}>
+        + Customer
+      </button>
+
+      {open && (
+        <Sheet title={editingId ? 'Edit customer' : 'Add customer'} onClose={() => setOpen(false)}>
+          {formError && <div className="form-error">{formError}</div>}
+
+          <div className="field">
+            <label htmlFor="c-name">Name</label>
+            <input id="c-name" className="input" value={form.name} placeholder="Customer name" onChange={(e) => update('name', e.target.value)} />
+          </div>
+
+          <div className="field">
+            <label htmlFor="c-item">Item name</label>
+            <textarea id="c-item" className="input textarea" value={form.itemName} placeholder="Deer plushie, 6 inches" onChange={(e) => update('itemName', e.target.value)} />
+          </div>
+
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="c-order-date">Order date</label>
+              <input id="c-order-date" className="input" type="date" value={form.orderDate} onChange={(e) => update('orderDate', e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="c-status">Status</label>
+              <select id="c-status" className="input" value={form.status} onChange={(e) => update('status', e.target.value)}>
+                {CUSTOMER_STATUSES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <h3 className="subhead">Payment</h3>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="c-price">Price (₹)</label>
+              <input id="c-price" className="input" type="number" inputMode="decimal" min="0" value={form.price} placeholder="2300" onChange={(e) => update('price', e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="c-advance">Advance paid (₹)</label>
+              <input id="c-advance" className="input" type="number" inputMode="decimal" min="0" value={form.advancePaid} placeholder="1150" onChange={(e) => update('advancePaid', e.target.value)} />
+            </div>
+          </div>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="c-delivery">Delivery charge (₹)</label>
+              <input id="c-delivery" className="input" type="number" inputMode="decimal" min="0" value={form.deliveryCharge} onChange={(e) => update('deliveryCharge', e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="c-packaging">Packaging (₹)</label>
+              <input id="c-packaging" className="input" type="number" inputMode="decimal" min="0" value={form.packaging} onChange={(e) => update('packaging', e.target.value)} />
+            </div>
+          </div>
+          <div className="hint">
+            <strong>{money(formBalance)}</strong> balance to collect
+          </div>
+
+          <h3 className="subhead">Dates</h3>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="c-due">Due date</label>
+              <input id="c-due" className="input" type="date" value={form.dueDate} onChange={(e) => update('dueDate', e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="c-complete">Complete by (ours)</label>
+              <input id="c-complete" className="input" type="date" value={form.completionDate} onChange={(e) => update('completionDate', e.target.value)} />
+            </div>
+          </div>
+          {formWarnings.length > 0 && <p className="line-note short" style={{ marginTop: -6, marginBottom: 18 }}>{formWarnings.join('. ')}</p>}
+
+          <h3 className="subhead">Contact</h3>
+          <div className="field">
+            <label htmlFor="c-phone">Phone number</label>
+            <input id="c-phone" className="input" type="tel" inputMode="tel" value={form.phone} placeholder="78238 95137" onChange={(e) => update('phone', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="c-address">Address</label>
+            <textarea id="c-address" className="input textarea" value={form.address} placeholder="Delivery address with pin code" onChange={(e) => update('address', e.target.value)} />
+          </div>
+
+          <div className="sheet-actions">
+            <button className="btn btn-primary" onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add customer'}
+            </button>
+            <button className="btn btn-quiet" onClick={() => setOpen(false)} disabled={saving}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      {importing && (
+        <Sheet title="Paste from sheet" onClose={() => setImporting(false)}>
+          <p className="sheet-intro">
+            In Excel or Google Sheets, select your order rows (the header row too, if you like), copy, and paste
+            below. Columns are matched by their headings: Date, Name, Item Name, Advance Paid, Price, Phone Number,
+            Address, Due Date, Delivery charge, Packaging and Completion date.
+          </p>
+
+          {importError && <div className="form-error">{importError}</div>}
+
+          <div className="field">
+            <label htmlFor="c-paste">Rows from your sheet</label>
+            <textarea
+              id="c-paste"
+              className="input textarea paste"
+              value={pasted}
+              placeholder="Paste here"
+              onChange={(e) => setPasted(e.target.value)}
+            />
+          </div>
+
+          {preview.length > 0 && (
+            <>
+              <p className="import-count">
+                <strong>{ready.length}</strong> ready to import
+                {preview.length - ready.length > 0 && <> · {preview.length - ready.length} skipped</>}
+              </p>
+              <div className="import-list">
+                {preview.map((row) => (
+                  <div key={row.line} className={'import-row' + (row.error || row.duplicate ? ' skip' : '')}>
+                    <div className="import-row-head">
+                      <strong>{row.values.name || 'No name'}</strong>
+                      <span>{row.values.price ? money(row.values.price) : ''}</span>
+                    </div>
+                    <p>{row.values.itemName.split('\n')[0] || 'No item'}</p>
+                    <small>
+                      {row.values.orderDate ? formatDate(row.values.orderDate) : 'No order date'} → due{' '}
+                      {row.values.dueDate ? formatDate(row.values.dueDate) : 'not set'}
+                    </small>
+                    {row.duplicate && <small className="warn">Already saved, skipped</small>}
+                    {row.error && <small className="warn">Skipped: {row.error}</small>}
+                    {!row.error && !row.duplicate && row.warnings.map((w) => <small key={w} className="soft-warn">{w}</small>)}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="sheet-actions">
+            <button className="btn btn-primary" onClick={runImport} disabled={importSaving || ready.length === 0}>
+              {importSaving ? 'Importing…' : 'Import ' + ready.length + (ready.length === 1 ? ' order' : ' orders')}
+            </button>
+            <button className="btn btn-quiet" onClick={() => setImporting(false)} disabled={importSaving}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      <Toast message={toast} onDone={() => setToast('')} />
+    </div>
+  );
+}
