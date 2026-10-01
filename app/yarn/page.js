@@ -5,10 +5,11 @@ import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import { api } from '@/lib/api';
 import { money, grams, round2 } from '@/lib/helpers';
-import { YARN_GROUPS, groupYarns } from '@/lib/categories';
+import { YARN_GROUPS, groupYarns, yarnCategories, yarnCategoryLabel, NO_YARN_CATEGORY } from '@/lib/categories';
 import YarnTypeField from '@/components/YarnTypeField';
+import CategoryField from '@/components/CategoryField';
 
-const emptyForm = { name: '', type: '', color: '', weight: '100', price: '', quantity: '' };
+const emptyForm = { name: '', type: '', category: '', color: '', weight: '100', price: '', quantity: '' };
 
 export default function YarnPage() {
   const [yarns, setYarns] = useState([]);
@@ -22,6 +23,7 @@ export default function YarnPage() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,7 +45,12 @@ export default function YarnPage() {
     setEditingId(null);
     // Adding from inside a section starts the form on that yarn type.
     const group = YARN_GROUPS.find((g) => g.key === filter);
-    setForm({ ...emptyForm, type: group && group.type ? group.type : '' });
+    setForm({
+      ...emptyForm,
+      type: group && group.type ? group.type : '',
+      // Adding while a category is picked starts the form in that category.
+      category: categoryFilter !== 'all' && categoryFilter !== NO_YARN_CATEGORY ? categoryFilter : '',
+    });
     setFormError('');
     setOpen(true);
   }
@@ -53,6 +60,7 @@ export default function YarnPage() {
     setForm({
       name: yarn.name,
       type: yarn.type,
+      category: yarn.category || '',
       color: yarn.color,
       weight: String(yarn.weight),
       price: String(yarn.price),
@@ -97,10 +105,23 @@ export default function YarnPage() {
     }
   }
 
-  const groups = groupYarns(yarns);
+  const categories = yarnCategories(yarns);
+  const hasUncategorised = yarns.some((y) => !String(y.category || '').trim());
+  const inCategory = (yarn) => categoryFilter === 'all' || yarnCategoryLabel(yarn) === categoryFilter;
+  const categoryYarns = yarns.filter(inCategory);
+
+  const groups = groupYarns(categoryYarns);
   // "All" shows every type that has yarn; a single type shows even when empty.
   const shownGroups =
     filter === 'all' ? groups.filter((g) => g.items.length > 0) : groups.filter((g) => g.key === filter);
+
+  // A category picked from the list that no longer has any yarn falls back to All.
+  useEffect(() => {
+    if (categoryFilter === 'all' || loading) return;
+    const stillThere =
+      categories.includes(categoryFilter) || (categoryFilter === NO_YARN_CATEGORY && hasUncategorised);
+    if (!stillThere) setCategoryFilter('all');
+  }, [categoryFilter, categories, hasUncategorised, loading]);
 
   return (
     <div className="page">
@@ -140,7 +161,7 @@ export default function YarnPage() {
             className={filter === 'all' ? 'chip on' : 'chip'}
             onClick={() => setFilter('all')}
           >
-            All <span>{yarns.length}</span>
+            All <span>{categoryYarns.length}</span>
           </button>
           {groups.map((group) => (
             <button
@@ -156,6 +177,40 @@ export default function YarnPage() {
         </div>
       )}
 
+      {!loading && categories.length > 0 && (
+        <div className="field category-filter">
+          <label htmlFor="yarn-category-filter">Category</label>
+          <select
+            id="yarn-category-filter"
+            className="input"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="all">All categories ({yarns.length})</option>
+            {categories.map((name) => (
+              <option key={name} value={name}>
+                {name} ({yarns.filter((y) => yarnCategoryLabel(y) === name).length})
+              </option>
+            ))}
+            {hasUncategorised && (
+              <option value={NO_YARN_CATEGORY}>
+                {NO_YARN_CATEGORY} ({yarns.filter((y) => !String(y.category || '').trim()).length})
+              </option>
+            )}
+          </select>
+        </div>
+      )}
+
+      {!loading &&
+        yarns.length > 0 &&
+        categoryFilter !== 'all' &&
+        filter === 'all' &&
+        shownGroups.length === 0 && (
+          <div className="empty slim">
+            <p>No yarn in this category.</p>
+          </div>
+        )}
+
       {!loading &&
         yarns.length > 0 &&
         shownGroups.map((group) => (
@@ -170,7 +225,10 @@ export default function YarnPage() {
 
             {group.items.length === 0 ? (
               <div className="empty slim">
-                <p>No {group.label.toLowerCase()} in your basket yet.</p>
+                <p>
+                  No {group.label.toLowerCase()}
+                  {categoryFilter !== 'all' ? ' in ' + categoryFilter : ' in your basket'} yet.
+                </p>
                 <button className="btn btn-quiet" onClick={openAdd}>
                   Add {group.key === 'other' ? 'yarn' : group.label.toLowerCase()}
                 </button>
@@ -205,6 +263,15 @@ export default function YarnPage() {
           </div>
 
           <YarnTypeField id="yarn-type" value={form.type} onChange={(value) => update('type', value)} />
+
+          <CategoryField
+            id="yarn-category"
+            value={form.category}
+            categories={categories}
+            onChange={(value) => update('category', value)}
+            emptyLabel="No category"
+            placeholder="New category, e.g. Chunky, Baby, Bouquet"
+          />
 
           <div className="field">
             <label htmlFor="yarn-color">Colour</label>
@@ -283,6 +350,7 @@ function YarnCard({ yarn, onEdit, onDelete }) {
           <h3 className="item-name">{yarn.name}</h3>
           <p className="item-sub">
             {yarn.color} · {yarn.type}
+            {yarn.category ? ' · ' + yarn.category : ''}
           </p>
         </div>
         <span className="tag">{grams(yarn.quantity)} left</span>

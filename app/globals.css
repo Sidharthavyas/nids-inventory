@@ -1309,3 +1309,113 @@ textarea {
 .import-row small.soft-warn {
   color: #9a6512;
 }
+
+/* ------------------------------------------------------------------
+   Pagination, yarn categories and the Completed orders page.
+------------------------------------------------------------------- */
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.page > .pager {
+  border-top: none;
+  padding-top: 0;
+}
+
+.pager-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14.5px;
+}
+
+.pager-count {
+  color: var(--ink-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.pager-count strong {
+  color: var(--ink);
+}
+
+.category-filter {
+  margin: -4px 0 20px;
+}
+
+/* completed orders */
+
+.money-card .bar-head {
+  font-size: 15px;
+}
+
+.bar-head.money-total {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-weight: 600;
+}
+
+.bar-head.money-total span:last-child {
+  color: var(--ink);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.received-fill {
+  background: #7fb48a;
+}
+
+.money-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.received-value {
+  color: #3f7a4a !important;
+}
+
+.pending-value {
+  color: #9a6512 !important;
+}
+
+.used-row.money-total {
+  font-weight: 600;
+  border-top: 1px dashed var(--line);
+  padding-top: 9px;
+}
+
+.used-row.money-total span:last-child {
+  color: var(--ink);
+}
+
+.item-finished {
+  border-color: #d5e8d8;
+}
+
+.finished-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-field);
+  background: #e9f3ea;
+  color: #3f7a4a;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 19px;
+}
+
+.finished-banner svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}

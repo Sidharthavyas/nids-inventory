@@ -1,7 +1,6 @@
 import connectDB from '@/lib/mongodb';
 import Material from '@/models/Material';
 import Product from '@/models/Product';
-import Ongoing from '@/models/Ongoing';
 import { fail, serverError } from '@/lib/helpers';
 import { validateMaterial } from '@/lib/validation';
 
@@ -40,16 +39,15 @@ export async function DELETE(request, { params }) {
     const { id } = await params;
     await connectDB();
 
-    const [productLinks, ongoingLinks] = await Promise.all([
-      Product.countDocuments({ 'materials.materialId': id }),
-      Ongoing.countDocuments({ 'materials.materialId': id }),
-    ]);
-
-    if (productLinks > 0 || ongoingLinks > 0) {
-      const parts = [];
-      if (productLinks > 0) parts.push(productLinks + (productLinks === 1 ? ' product' : ' products'));
-      if (ongoingLinks > 0) parts.push(ongoingLinks + ' ongoing');
-      return fail('This material is used by ' + parts.join(' and ') + '. Remove those links first.');
+    // Ongoing work has been removed from the app, so only products can block a delete.
+    const productLinks = await Product.countDocuments({ 'materials.materialId': id });
+    if (productLinks > 0) {
+      return fail(
+        'This material is used by ' +
+          productLinks +
+          (productLinks === 1 ? ' product' : ' products') +
+          '. Remove those links first.'
+      );
     }
 
     const material = await Material.findByIdAndDelete(id);

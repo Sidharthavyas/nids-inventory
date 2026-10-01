@@ -9,6 +9,7 @@ import { validateCustomer } from '@/lib/validation';
 import {
   CUSTOMER_STATUSES,
   balance,
+  orderTotal,
   completionWarnings,
   customerKey,
   dueInfo,
@@ -214,7 +215,9 @@ export default function CustomersPage() {
     { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
     today
   );
-  const formBalance = balance({ price: form.price, advancePaid: form.advancePaid });
+  const formMoney = { price: form.price, advancePaid: form.advancePaid, deliveryCharge: form.deliveryCharge };
+  const formTotal = orderTotal(formMoney);
+  const formBalance = balance(formMoney);
 
   return (
     <div className="page">
@@ -313,18 +316,22 @@ export default function CustomersPage() {
                   <p className="fact-value">{money(c.price)}</p>
                 </div>
                 <div>
-                  <p className="fact-label">Advance paid</p>
+                  <p className="fact-label">Delivery · packaging</p>
+                  <p className="fact-value">
+                    {money(c.deliveryCharge)} · {money(c.packaging)}
+                  </p>
+                </div>
+                <div>
+                  <p className="fact-label">Total with delivery</p>
+                  <p className="fact-value">{money(orderTotal(c))}</p>
+                </div>
+                <div>
+                  <p className="fact-label">Paid so far</p>
                   <p className="fact-value">{money(c.advancePaid)}</p>
                 </div>
                 <div>
                   <p className="fact-label">Balance</p>
                   <p className="fact-value">{money(balance(c))}</p>
-                </div>
-                <div>
-                  <p className="fact-label">Delivery · packaging</p>
-                  <p className="fact-value">
-                    {money(c.deliveryCharge)} · {money(c.packaging)}
-                  </p>
                 </div>
                 <div>
                   <p className="fact-label">Due date</p>
@@ -405,7 +412,7 @@ export default function CustomersPage() {
               <input id="c-price" className="input" type="number" inputMode="decimal" min="0" value={form.price} placeholder="2300" onChange={(e) => update('price', e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="c-advance">Advance paid (₹)</label>
+              <label htmlFor="c-advance">Paid so far (₹)</label>
               <input id="c-advance" className="input" type="number" inputMode="decimal" min="0" value={form.advancePaid} placeholder="1150" onChange={(e) => update('advancePaid', e.target.value)} />
             </div>
           </div>
@@ -420,7 +427,8 @@ export default function CustomersPage() {
             </div>
           </div>
           <div className="hint">
-            <strong>{money(formBalance)}</strong> balance to collect
+            <strong>{money(formTotal)}</strong> total (price + delivery) ·{' '}
+            <strong>{money(formBalance)}</strong> still to collect
           </div>
 
           <h3 className="subhead">Dates</h3>

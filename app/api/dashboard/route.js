@@ -7,7 +7,7 @@ import Expense from '@/models/Expense';
 import Customer from '@/models/Customer';
 import { serverError, round2 } from '@/lib/helpers';
 import { YARN_GROUPS, yarnGroup, unitPrice, lowStockLimit } from '@/lib/categories';
-import { balance, dueInfo, toISODate, daysBetween } from '@/lib/customers';
+import { balance, dueInfo, toISODate, daysBetween, completedSummary } from '@/lib/customers';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +57,7 @@ export async function GET() {
           name: yarn.name,
           color: yarn.color,
           type: yarn.type,
+          category: yarn.category || '',
           left: round2(yarn.quantity),
           used: round2(used.grams),
           started: round2(yarn.quantity + used.grams),
@@ -94,8 +95,6 @@ export async function GET() {
 
     const totalYarnLeft = yarnRows.reduce((sum, row) => sum + row.left, 0);
     const totalYarnUsed = yarnRows.reduce((sum, row) => sum + row.used, 0);
-    const orderValue = round2(ongoing.reduce((sum, row) => sum + (row.orderAmount || 0), 0));
-    const amountPaid = round2(ongoing.reduce((sum, row) => sum + (row.amountPaid || 0), 0));
     const now = new Date();
     // Dates are compared in India time, whatever time zone the server runs in.
     const today = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -150,25 +149,6 @@ export async function GET() {
           createdAt: p.createdAt,
         })),
       },
-      ongoing: {
-        total: ongoing.length,
-        orderValue,
-        amountPaid,
-        amountLeft: round2(orderValue - amountPaid),
-        totalCost: round2(ongoing.reduce((sum, row) => sum + (row.totalCost || 0), 0)),
-        yarnCost: round2(ongoing.reduce((sum, row) => sum + (row.yarnCost || 0), 0)),
-        materialCost: round2(ongoing.reduce((sum, row) => sum + (row.materialCost || 0), 0)),
-        recent: ongoing.slice(0, 5).map((row) => ({
-          id: String(row._id),
-          customerName: row.customerName,
-          productName: row.productName,
-          status: row.status,
-          orderAmount: row.orderAmount,
-          amountPaid: row.amountPaid,
-          amountLeft: round2((row.orderAmount || 0) - (row.amountPaid || 0)),
-          updatedAt: row.updatedAt,
-        })),
-      },
       customers: {
         open: openCustomers.length,
         toCollect: round2(openCustomers.reduce((sum, c) => sum + balance(c), 0)),
@@ -194,6 +174,7 @@ export async function GET() {
             balance: balance(c),
           })),
       },
+      completed: completedSummary(customers),
       expenses: {
         total: round2(expenses.reduce((sum, row) => sum + (row.amount || 0), 0)),
         thisMonth: round2(monthExpenses.reduce((sum, row) => sum + (row.amount || 0), 0)),

@@ -8,8 +8,8 @@ const links = [
   { href: '/yarn', label: 'Yarn' },
   { href: '/materials', label: 'Materials' },
   { href: '/products', label: 'Products' },
-  { href: '/ongoing', label: 'Ongoing' },
   { href: '/customers', label: 'Customers' },
+  { href: '/completed', label: 'Completed' },
   { href: '/expenses', label: 'Expenses' },
 ];
 
@@ -49,11 +49,11 @@ function Icon({ name }) {
     );
   }
 
-  if (name === 'Ongoing') {
+  if (name === 'Completed') {
     return (
       <svg {...common}>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 8v4l2.7 1.7M5.8 5.8 4.5 4.5M18.2 5.8l1.3-1.3" />
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="m8.2 12.3 2.6 2.6 5-5.6" />
       </svg>
     );
   }

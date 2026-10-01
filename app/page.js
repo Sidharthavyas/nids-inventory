@@ -6,6 +6,9 @@ import { api } from '@/lib/api';
 import { money, grams } from '@/lib/helpers';
 import { amount } from '@/lib/categories';
 import { formatDate } from '@/lib/customers';
+import Pager, { paginate } from '@/components/Pager';
+
+const YARN_PER_PAGE = 8;
 
 // One row of the stock list: a bar split into what is left and what products took.
 function StockRow({ name, detail, left, used, started, uses, unit }) {
@@ -43,6 +46,7 @@ export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [yarnPage, setYarnPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +65,7 @@ export default function DashboardPage() {
   }, [load]);
 
   const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+  const yarnPaged = paginate(data ? data.yarn.rows : [], yarnPage, YARN_PER_PAGE);
 
   return (
     <>
@@ -119,7 +124,16 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            <h2 className="section-title">Yarn, least left first</h2>
+            <h2 className="section-title">
+              Yarn, least left first
+              {yarnPaged.pageCount > 1 &&
+                ' · ' +
+                  (yarnPaged.start + 1) +
+                  '–' +
+                  (yarnPaged.start + yarnPaged.items.length) +
+                  ' of ' +
+                  data.yarn.rows.length}
+            </h2>
             {data.yarn.rows.length === 0 ? (
               <div className="empty">
                 <h3>Your basket is empty</h3>
@@ -131,11 +145,11 @@ export default function DashboardPage() {
             ) : (
               <div className="card">
                 <div className="bars">
-                  {data.yarn.rows.map((row) => (
+                  {yarnPaged.items.map((row) => (
                     <StockRow
                       key={row.id}
                       name={row.name}
-                      detail={row.color}
+                      detail={[row.color, row.category].filter(Boolean).join(' · ')}
                       left={row.left}
                       used={row.used}
                       started={row.started}
@@ -144,6 +158,12 @@ export default function DashboardPage() {
                     />
                   ))}
                 </div>
+                <Pager
+                  page={yarnPaged.page}
+                  pageCount={yarnPaged.pageCount}
+                  onChange={setYarnPage}
+                  label="yarn"
+                />
               </div>
             )}
 
@@ -210,7 +230,7 @@ export default function DashboardPage() {
                   <div className="tile">
                     <p className="tile-label">To collect</p>
                     <p className="tile-value">{money(data.customers.toCollect)}</p>
-                    <p className="tile-note">balance after advances</p>
+                    <p className="tile-note">price + delivery − paid</p>
                   </div>
                 </div>
 
@@ -238,40 +258,38 @@ export default function DashboardPage() {
               </>
             )}
 
-            <h2 className="section-title">Ongoing making</h2>
-            <div className="tiles">
-              <div className="tile">
-                <p className="tile-label">In progress</p>
-                <p className="tile-value">{data.ongoing.total}</p>
-              </div>
-              <div className="tile">
-                <p className="tile-label">Payment received</p>
-                <p className="tile-value">{money(data.ongoing.amountPaid)}</p>
-              </div>
-              <div className="tile">
-                <p className="tile-label">Payment left</p>
-                <p className="tile-value">{money(data.ongoing.amountLeft)}</p>
-                <p className="tile-note">across open work</p>
-              </div>
-            </div>
-
-            {data.ongoing.recent.length > 0 && (
-              <div className="stack" style={{ marginTop: 14 }}>
-                {data.ongoing.recent.map((work) => (
-                  <div className="item" key={work.id}>
-                    <div className="item-top">
-                      <div>
-                        <h3 className="item-name">{work.productName}</h3>
-                        <p className="item-sub">{work.customerName} · {work.status}</p>
-                      </div>
-                      <span className="tag">{money(work.amountLeft)} left</span>
-                    </div>
+            {data.completed && (
+              <>
+                <h2 className="section-title">Completed orders</h2>
+                <div className="tiles">
+                  <div className="tile">
+                    <p className="tile-label">Orders finished</p>
+                    <p className="tile-value">{data.completed.finished}</p>
+                    <p className="tile-note">
+                      {data.completed.ready} ready to ship · {data.completed.shipped} awaiting payment
+                    </p>
                   </div>
-                ))}
-                <Link href="/ongoing" className="btn btn-quiet btn-block">
-                  View ongoing work
-                </Link>
-              </div>
+                  <div className="tile">
+                    <p className="tile-label">Money received</p>
+                    <p className="tile-value">{money(data.completed.received)}</p>
+                    <p className="tile-note">of {money(data.completed.total)} incl. delivery</p>
+                  </div>
+                  <div className="tile">
+                    <p className="tile-label">Money pending</p>
+                    <p className={'tile-value' + (data.completed.pending > 0 ? ' pending-value' : '')}>
+                      {money(data.completed.pending)}
+                    </p>
+                    <p className="tile-note">on completed orders</p>
+                  </div>
+                </div>
+                {data.completed.orders > 0 && (
+                  <div className="stack" style={{ marginTop: 14 }}>
+                    <Link href="/completed" className="btn btn-quiet btn-block">
+                      View completed orders
+                    </Link>
+                  </div>
+                )}
+              </>
             )}
 
             <h2 className="section-title">Made recently</h2>
@@ -336,14 +354,6 @@ export default function DashboardPage() {
               <div className="bar-head">
                 <span>Materials used in products</span>
                 <span>{money(data.products.materialCost)}</span>
-              </div>
-              <div className="bar-head">
-                <span>Yarn used in ongoing work</span>
-                <span>{money(data.ongoing.yarnCost)}</span>
-              </div>
-              <div className="bar-head">
-                <span>Materials used in ongoing work</span>
-                <span>{money(data.ongoing.materialCost)}</span>
               </div>
               <div className="bar-head" style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                 <span style={{ fontWeight: 600 }}>Stock on hand</span>

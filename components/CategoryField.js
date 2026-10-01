@@ -5,14 +5,22 @@ import { useState } from 'react';
 const NEW = '__new__';
 
 // Pick an existing material category, or create a new one on the spot.
-export default function CategoryField({ id, value, onChange, categories }) {
+export default function CategoryField({
+  id,
+  value,
+  onChange,
+  categories,
+  label = 'Category',
+  emptyLabel = 'Choose a category',
+  placeholder = 'New category name, e.g. Wire',
+}) {
   const [creating, setCreating] = useState(false);
   const known = categories.some((c) => c.toLowerCase() === String(value || '').toLowerCase());
   const options = known || !value ? categories : [value, ...categories];
 
   return (
     <div className="field">
-      <label htmlFor={id}>Category</label>
+      <label htmlFor={id}>{label}</label>
       {creating ? (
         <>
           <input
@@ -20,7 +28,7 @@ export default function CategoryField({ id, value, onChange, categories }) {
             className="input"
             value={value}
             autoFocus
-            placeholder="New category name, e.g. Wire"
+            placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
           />
           <button
@@ -48,7 +56,7 @@ export default function CategoryField({ id, value, onChange, categories }) {
             }
           }}
         >
-          <option value="">Choose a category</option>
+          <option value="">{emptyLabel}</option>
           {options.map((name) => (
             <option key={name} value={name}>
               {name}
