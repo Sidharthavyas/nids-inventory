@@ -14,7 +14,9 @@ import {
   completedStage,
   completedSummary,
   formatDate,
+  orderRef,
   orderTotal,
+  paymentModeOf,
 } from '@/lib/customers';
 
 const PER_PAGE = 12;
@@ -322,6 +324,7 @@ function OrderCard({ customer: c, busy, onShip, onPay }) {
   const stage = completedStage(c);
   const info = COMPLETED_STAGES[stage];
   const pending = balance(c);
+  const cod = paymentModeOf(c) === 'COD';
 
   return (
     <article className={'item' + (stage === 'finished' ? ' item-finished' : '')}>
@@ -329,8 +332,11 @@ function OrderCard({ customer: c, busy, onShip, onPay }) {
         <div>
           <h3 className="item-name">{c.name}</h3>
           <p className="item-sub">
+            {orderRef(c) ? orderRef(c) + ' · ' : ''}
             {String(c.itemName || '').split('\n')[0]}
             {c.orderDate ? ' · ordered ' + formatDate(c.orderDate) : ''}
+            {c.deliveryDate ? ' · delivered ' + formatDate(c.deliveryDate) : ''}
+            {cod ? ' · COD' : ''}
           </p>
         </div>
         <span className={'tag ' + info.tone}>{info.label}</span>
@@ -356,7 +362,7 @@ function OrderCard({ customer: c, busy, onShip, onPay }) {
               <span className="received-value">{money(amountReceived(c))}</span>
             </div>
             <div className="used-row">
-              <span>Pending</span>
+              <span>{cod ? 'Pending (collect on delivery)' : 'Pending'}</span>
               <span className={pending > 0 ? 'pending-value' : ''}>{money(pending)}</span>
             </div>
           </>

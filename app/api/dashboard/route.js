@@ -7,7 +7,7 @@ import Expense from '@/models/Expense';
 import Customer from '@/models/Customer';
 import { serverError, round2 } from '@/lib/helpers';
 import { YARN_GROUPS, yarnGroup, unitPrice, lowStockLimit } from '@/lib/categories';
-import { balance, dueInfo, toISODate, daysBetween, completedSummary } from '@/lib/customers';
+import { balance, dueInfo, toISODate, daysBetween, completedSummary, isOpenOrder } from '@/lib/customers';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,7 +98,7 @@ export async function GET() {
     const now = new Date();
     // Dates are compared in India time, whatever time zone the server runs in.
     const today = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const openCustomers = customers.filter((c) => c.status !== 'Delivered');
+    const openCustomers = customers.filter(isOpenOrder);
     const monthExpenses = expenses.filter((expense) => {
       const date = new Date(expense.purchasedAt);
       return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();

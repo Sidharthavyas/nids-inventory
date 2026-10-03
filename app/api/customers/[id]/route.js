@@ -2,9 +2,11 @@ import connectDB from '@/lib/mongodb';
 import Customer from '@/models/Customer';
 import { fail, serverError, text, toNumber, round2, money } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
-import { CUSTOMER_STATUSES, orderTotal, amountReceived } from '@/lib/customers';
+import { CUSTOMER_STATUSES, orderTotal, amountReceived, indiaTodayISO, dateFromISO } from '@/lib/customers';
+import { syncOrderCalendarInline, removeDeletedOrderEvent } from '@/lib/calendarSync';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export async function GET(request, { params }) {
   try {
@@ -18,6 +20,12 @@ export async function GET(request, { params }) {
   }
 }
 
+// Delivered → keep the date given, else the one already stored, else today. Any other status → no date.
+function deliveryDateFor(status, given, existing) {
+  if (status !== 'Delivered') return null;
+  return given || existing || dateFromISO(indiaTodayISO());
+}
+
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
@@ -26,9 +34,14 @@ export async function PUT(request, { params }) {
     if (error) return fail(error);
 
     await connectDB();
+    const existing = await Customer.findById(id).select('deliveryDate').lean();
+    if (!existing) return fail('That customer no longer exists.', 404);
+    data.deliveryDate = deliveryDateFor(data.status, data.deliveryDate, existing.deliveryDate);
+
     const customer = await Customer.findByIdAndUpdate(id, data, { new: true, runValidators: true });
     if (!customer) return fail('That customer no longer exists.', 404);
-    return Response.json(customer);
+    const calendar = await syncOrderCalendarInline(customer.toObject());
+    return Response.json({ ...customer.toObject(), calendar });
   } catch (error) {
     return serverError(error, 'Could not update this customer. Please try again.');
   }
@@ -36,7 +49,7 @@ export async function PUT(request, { params }) {
 
 /**
  * Quick changes from a card, without resending the whole order. Any of:
- *   { status: 'Delivered' }   change the status
+ *   { status: 'Delivered' }   change the status (Delivered also records today as the delivery date)
  *   { addPayment: 500 }       add money received now
  *   { paidInFull: true }      mark price + delivery as fully received
  */
@@ -59,6 +72,10 @@ export async function PATCH(request, { params }) {
     const customer = await Customer.findById(id);
     if (!customer) return fail('That customer no longer exists.', 404);
 
+    if (changes.status) {
+      changes.deliveryDate = deliveryDateFor(changes.status, null, customer.deliveryDate);
+    }
+
     if (wantsPayment) {
       const total = orderTotal(customer);
       const received = amountReceived(customer);
@@ -79,7 +96,8 @@ export async function PATCH(request, { params }) {
 
     Object.assign(customer, changes);
     await customer.save();
-    return Response.json(customer);
+    const calendar = await syncOrderCalendarInline(customer.toObject());
+    return Response.json({ ...customer.toObject(), calendar });
   } catch (error) {
     return serverError(error, 'Could not update this customer. Please try again.');
   }
@@ -89,9 +107,11 @@ export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
     await connectDB();
-    const customer = await Customer.findByIdAndDelete(id);
+    const customer = await Customer.findByIdAndDelete(id).lean();
     if (!customer) return fail('That customer no longer exists.', 404);
-    return Response.json({ ok: true });
+    // Best effort; if this fails, "Sync now" removes the leftover event.
+    const calendar = await removeDeletedOrderEvent(customer);
+    return Response.json({ ok: true, calendar });
   } catch (error) {
     return serverError(error, 'Could not delete this customer. Please try again.');
   }

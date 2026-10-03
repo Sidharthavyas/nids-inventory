@@ -1419,3 +1419,66 @@ textarea {
   height: 24px;
   flex: none;
 }
+
+/* Google Calendar sync */
+
+.calendar-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.btn.btn-small {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.sync-failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-field);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.item-cancelled {
+  opacity: 0.6;
+}
+
+.item-focus {
+  box-shadow: 0 0 0 2px var(--pink-deep), var(--shadow-lift);
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--pink-deep);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.input-static {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ink-soft);
+  background: var(--cream-deep);
+}

@@ -242,8 +242,8 @@ export default function DashboardPage() {
                           <div>
                             <h3 className="item-name">{c.name}</h3>
                             <p className="item-sub">
-                              {c.itemName.split('\n')[0]} · due {formatDate(c.dueDate)}
-                              {c.completionDate ? ' · finish by ' + formatDate(c.completionDate) : ''}
+                              {c.itemName.split('\n')[0]} · finish by {formatDate(c.dueDate)}
+                              {c.completionDate ? ' · aiming for ' + formatDate(c.completionDate) : ''}
                             </p>
                           </div>
                           <span className={'tag ' + c.due.tone}>{c.due.label}</span>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -8,8 +8,16 @@ import { money, round2 } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
 import {
   CUSTOMER_STATUSES,
+  PAYMENT_MODES,
+  PAYMENT_MODE_LABELS,
+  PAYMENT_STATUS_LABELS,
   balance,
+  isOpenOrder,
+  orderRef,
   orderTotal,
+  paymentModeOf,
+  paymentStatus,
+  suggestedAdvance,
   completionWarnings,
   customerKey,
   dueInfo,
@@ -29,8 +37,10 @@ const emptyForm = {
   advancePaid: '0',
   deliveryCharge: '0',
   packaging: '0',
+  paymentMode: 'PREPAID',
   dueDate: '',
   completionDate: '',
+  deliveryDate: '',
   status: 'Pending',
 };
 
@@ -41,6 +51,14 @@ function byDue(a, b) {
   const da = toISODate(a.dueDate) || '9999';
   const db = toISODate(b.dueDate) || '9999';
   return da.localeCompare(db);
+}
+
+// One line for the toast when Google Calendar could not be updated. The order itself is always saved.
+function calendarNote(calendar) {
+  if (!calendar) return '';
+  if (calendar.status === 'failed' || calendar.status === 'pending') return ' · calendar sync failed, will retry';
+  if (calendar.failed > 0 || calendar.pending > 0) return ' · some calendar events will be retried';
+  return '';
 }
 
 function telHref(phone) {
@@ -68,6 +86,22 @@ export default function CustomersPage() {
   const [importError, setImportError] = useState('');
   const [importSaving, setImportSaving] = useState(false);
 
+  const [calendar, setCalendar] = useState(null);
+  const [calendarBusy, setCalendarBusy] = useState(false);
+  const [retryingId, setRetryingId] = useState(null);
+
+  // Deep link from a Google Calendar event: /customers?order=<id>
+  const [focusId, setFocusId] = useState(null);
+  const focused = useRef(false);
+
+  const loadCalendar = useCallback(async () => {
+    try {
+      setCalendar(await api('/api/calendar/sync'));
+    } catch {
+      setCalendar(null);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setPageError('');
@@ -82,7 +116,59 @@ export default function CustomersPage() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadCalendar();
+  }, [load, loadCalendar]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('order');
+    if (id) {
+      setFocusId(id);
+      setFilter('all');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!focusId || focused.current || loading) return;
+    const card = document.getElementById('order-' + focusId);
+    if (card) {
+      focused.current = true;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [focusId, loading, customers]);
+
+  async function syncCalendarNow() {
+    setCalendarBusy(true);
+    setPageError('');
+    try {
+      const result = await api('/api/calendar/sync', { method: 'POST', body: JSON.stringify({}) });
+      const changed = (result.synced || 0) + (result.removed || 0) + (result.orphansRemoved || 0);
+      setToast(
+        result.failed > 0
+          ? result.failed + ' order(s) could not be synced'
+          : changed > 0
+            ? 'Google Calendar updated (' + changed + ' change' + (changed === 1 ? '' : 's') + ')'
+            : 'Google Calendar is up to date'
+      );
+      await Promise.all([load(), loadCalendar()]);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setCalendarBusy(false);
+    }
+  }
+
+  async function retryCalendar(customer) {
+    setRetryingId(customer._id);
+    try {
+      const result = await api('/api/customers/' + customer._id + '/calendar', { method: 'POST', body: '{}' });
+      setToast(result.calendar && result.calendar.status === 'failed' ? 'Still failing: ' + result.calendar.error : 'Calendar synced');
+      await Promise.all([load(), loadCalendar()]);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setRetryingId(null);
+    }
+  }
 
   function openAdd() {
     setEditingId(null);
@@ -103,8 +189,10 @@ export default function CustomersPage() {
       advancePaid: String(customer.advancePaid ?? 0),
       deliveryCharge: String(customer.deliveryCharge ?? 0),
       packaging: String(customer.packaging ?? 0),
+      paymentMode: paymentModeOf(customer),
       dueDate: toISODate(customer.dueDate),
       completionDate: toISODate(customer.completionDate),
+      deliveryDate: toISODate(customer.deliveryDate),
       status: customer.status || 'Pending',
     });
     setFormError('');
@@ -112,7 +200,12 @@ export default function CustomersPage() {
   }
 
   function update(field, value) {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => {
+      const next = { ...current, [field]: value };
+      // Marking delivered in the form fills in today's date; it can still be changed.
+      if (field === 'status' && value === 'Delivered' && !next.deliveryDate) next.deliveryDate = todayISO();
+      return next;
+    });
   }
 
   async function save() {
@@ -120,14 +213,15 @@ export default function CustomersPage() {
     setFormError('');
     try {
       if (editingId) {
-        await api('/api/customers/' + editingId, { method: 'PUT', body: JSON.stringify(form) });
-        setToast('Customer updated');
+        const saved = await api('/api/customers/' + editingId, { method: 'PUT', body: JSON.stringify(form) });
+        setToast('Customer updated' + calendarNote(saved.calendar));
       } else {
-        await api('/api/customers', { method: 'POST', body: JSON.stringify(form) });
-        setToast('Customer added');
+        const saved = await api('/api/customers', { method: 'POST', body: JSON.stringify(form) });
+        setToast('Customer added' + calendarNote(saved.calendar));
       }
       setOpen(false);
       load();
+      loadCalendar();
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -136,10 +230,12 @@ export default function CustomersPage() {
   }
 
   async function setStatus(customer, status) {
+    if (status === 'Cancelled' && !window.confirm('Cancel the order for ' + customer.name + '?')) return;
     try {
-      await api('/api/customers/' + customer._id, { method: 'PATCH', body: JSON.stringify({ status }) });
-      setToast(customer.name + ' marked ' + status.toLowerCase());
+      const saved = await api('/api/customers/' + customer._id, { method: 'PATCH', body: JSON.stringify({ status }) });
+      setToast(customer.name + ' marked ' + status.toLowerCase() + calendarNote(saved.calendar));
       load();
+      loadCalendar();
     } catch (error) {
       setPageError(error.message);
     }
@@ -151,6 +247,7 @@ export default function CustomersPage() {
       await api('/api/customers/' + customer._id, { method: 'DELETE' });
       setToast('Customer deleted');
       load();
+      loadCalendar();
     } catch (error) {
       setPageError(error.message);
     }
@@ -186,8 +283,9 @@ export default function CustomersPage() {
         body: JSON.stringify({ rows: ready.map((row) => row.values) }),
       });
       setImporting(false);
-      setToast(result.imported + (result.imported === 1 ? ' order imported' : ' orders imported'));
+      setToast(result.imported + (result.imported === 1 ? ' order imported' : ' orders imported') + calendarNote(result.calendar));
       load();
+      loadCalendar();
     } catch (error) {
       setImportError(error.message);
     } finally {
@@ -198,18 +296,21 @@ export default function CustomersPage() {
   // ---------- list ----------
 
   const today = todayISO();
-  const openOrders = customers.filter((c) => c.status !== 'Delivered');
+  const openOrders = customers.filter(isOpenOrder);
+  const deliveredCount = customers.filter((c) => c.status === 'Delivered').length;
+  const cancelledCount = customers.filter((c) => c.status === 'Cancelled').length;
   const toCollect = round2(openOrders.reduce((sum, c) => sum + balance(c), 0));
 
   const query = search.trim().toLowerCase();
   const shown = customers
     .filter((c) => {
-      if (filter === 'open' && c.status === 'Delivered') return false;
+      if (filter === 'open' && !isOpenOrder(c)) return false;
       if (filter === 'delivered' && c.status !== 'Delivered') return false;
+      if (filter === 'cancelled' && c.status !== 'Cancelled') return false;
       if (!query) return true;
       return [c.name, c.itemName, c.phone, c.address].some((v) => String(v || '').toLowerCase().includes(query));
     })
-    .sort((a, b) => (filter === 'delivered' ? -byDue(a, b) : byDue(a, b)));
+    .sort((a, b) => (filter === 'delivered' || filter === 'cancelled' ? -byDue(a, b) : byDue(a, b)));
 
   const formWarnings = completionWarnings(
     { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
@@ -218,6 +319,7 @@ export default function CustomersPage() {
   const formMoney = { price: form.price, advancePaid: form.advancePaid, deliveryCharge: form.deliveryCharge };
   const formTotal = orderTotal(formMoney);
   const formBalance = balance(formMoney);
+  const formAdvance = suggestedAdvance(formMoney);
 
   return (
     <div className="page">
@@ -234,6 +336,25 @@ export default function CustomersPage() {
         <button className="btn btn-primary" onClick={openAdd}>+ Customer</button>
         <button className="btn btn-quiet" onClick={openImport}>Paste from sheet</button>
       </div>
+
+      {calendar && (
+        <div className="calendar-bar">
+          {calendar.configured ? (
+            <>
+              <span>
+                Google Calendar · {calendar.onCalendar} due {calendar.onCalendar === 1 ? 'event' : 'events'}
+                {calendar.failed > 0 && <strong className="late-note"> · {calendar.failed} failed</strong>}
+                {calendar.outOfDate > 0 && <> · {calendar.outOfDate} to sync</>}
+              </span>
+              <button className="btn btn-quiet btn-small" onClick={syncCalendarNow} disabled={calendarBusy}>
+                {calendarBusy ? 'Syncing…' : 'Sync now'}
+              </button>
+            </>
+          ) : (
+            <span>Google Calendar not connected · {calendar.problem}</span>
+          )}
+        </div>
+      )}
 
       {pageError && <div className="notice">{pageError}</div>}
 
@@ -268,7 +389,8 @@ export default function CustomersPage() {
           <div className="chips" role="tablist" aria-label="Order status">
             {[
               ['open', 'Open', openOrders.length],
-              ['delivered', 'Delivered', customers.length - openOrders.length],
+              ['delivered', 'Delivered', deliveredCount],
+              ...(cancelledCount > 0 || filter === 'cancelled' ? [['cancelled', 'Cancelled', cancelledCount]] : []),
               ['all', 'All', customers.length],
             ].map(([key, label, count]) => (
               <button
@@ -296,13 +418,19 @@ export default function CustomersPage() {
           const due = dueInfo(c, today);
           const warnings = completionWarnings(c, today);
           const tel = telHref(c.phone);
+          const cod = paymentModeOf(c) === 'COD';
+          const sync = c.calendarSync || {};
           return (
-            <article className="item" key={c._id}>
+            <article
+              className={'item' + (c.status === 'Cancelled' ? ' item-cancelled' : '') + (focusId === c._id ? ' item-focus' : '')}
+              key={c._id}
+              id={'order-' + c._id}
+            >
               <div className="item-top">
                 <div>
                   <h3 className="item-name">{c.name}</h3>
                   <p className="item-sub">
-                    {c.orderDate ? 'Ordered ' + formatDate(c.orderDate) : 'No order date'} · {c.status}
+                    {orderRef(c)} · {c.orderDate ? 'Ordered ' + formatDate(c.orderDate) : 'No order date'} · {c.status}
                   </p>
                 </div>
                 <span className={'tag ' + due.tone}>{due.label}</span>
@@ -330,21 +458,43 @@ export default function CustomersPage() {
                   <p className="fact-value">{money(c.advancePaid)}</p>
                 </div>
                 <div>
-                  <p className="fact-label">Balance</p>
+                  <p className="fact-label">{cod ? 'Collect on delivery' : 'Balance'}</p>
                   <p className="fact-value">{money(balance(c))}</p>
                 </div>
                 <div>
-                  <p className="fact-label">Due date</p>
-                  <p className="fact-value">{formatDate(c.dueDate)}</p>
+                  <p className="fact-label">Payment</p>
+                  <p className="fact-value">
+                    {PAYMENT_MODE_LABELS[paymentModeOf(c)]} · {PAYMENT_STATUS_LABELS[paymentStatus(c)]}
+                  </p>
                 </div>
                 <div>
-                  <p className="fact-label">Complete by</p>
-                  <p className="fact-value">{formatDate(c.completionDate)}</p>
+                  <p className="fact-label">Due (finish by)</p>
+                  <p className="fact-value">{formatDate(c.dueDate)}</p>
                 </div>
+                {c.status === 'Delivered' ? (
+                  <div>
+                    <p className="fact-label">Delivered on</p>
+                    <p className="fact-value">{formatDate(c.deliveryDate)}</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="fact-label">Aiming for</p>
+                    <p className="fact-value">{formatDate(c.completionDate)}</p>
+                  </div>
+                )}
               </div>
 
-              {c.status !== 'Delivered' && warnings.length > 0 && (
+              {isOpenOrder(c) && warnings.length > 0 && (
                 <p className="line-note short">{warnings.join('. ')}</p>
+              )}
+
+              {sync.status === 'failed' && (
+                <div className="sync-failed">
+                  <span>Google Calendar sync failed{sync.error ? ': ' + sync.error : ''}</span>
+                  <button className="btn btn-quiet btn-small" onClick={() => retryCalendar(c)} disabled={retryingId === c._id}>
+                    {retryingId === c._id ? 'Retrying…' : 'Retry'}
+                  </button>
+                </div>
               )}
 
               {(c.phone || c.address) && (
@@ -363,6 +513,16 @@ export default function CustomersPage() {
                 <button className="btn btn-quiet" onClick={() => openEdit(c)}>
                   Edit
                 </button>
+                {isOpenOrder(c) && (
+                  <button className="btn btn-quiet" onClick={() => setStatus(c, 'Cancelled')}>
+                    Cancel order
+                  </button>
+                )}
+                {c.status === 'Cancelled' && (
+                  <button className="btn btn-quiet" onClick={() => setStatus(c, 'Pending')}>
+                    Reopen
+                  </button>
+                )}
                 <button className="btn btn-danger" onClick={() => remove(c)}>
                   Delete
                 </button>
@@ -426,22 +586,50 @@ export default function CustomersPage() {
               <input id="c-packaging" className="input" type="number" inputMode="decimal" min="0" value={form.packaging} onChange={(e) => update('packaging', e.target.value)} />
             </div>
           </div>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="c-mode">Payment mode</label>
+              <select id="c-mode" className="input" value={form.paymentMode} onChange={(e) => update('paymentMode', e.target.value)}>
+                {PAYMENT_MODES.map((m) => (
+                  <option key={m} value={m}>{m === 'COD' ? 'COD (balance on delivery)' : 'Prepaid (balance before dispatch)'}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Payment status</label>
+              <p className="input input-static">{PAYMENT_STATUS_LABELS[paymentStatus(formMoney)]}</p>
+            </div>
+          </div>
           <div className="hint">
             <strong>{money(formTotal)}</strong> total (price + delivery) ·{' '}
-            <strong>{money(formBalance)}</strong> still to collect
+            <strong>{money(formBalance)}</strong> {form.paymentMode === 'COD' ? 'to collect on delivery' : 'still to collect'}
+            {formTotal > 0 && Number(form.advancePaid || 0) !== formAdvance && (
+              <>
+                {' · '}
+                <button type="button" className="link-btn" onClick={() => update('advancePaid', String(formAdvance))}>
+                  Set 50% advance ({money(formAdvance)})
+                </button>
+              </>
+            )}
           </div>
 
           <h3 className="subhead">Dates</h3>
           <div className="field-row">
             <div className="field">
-              <label htmlFor="c-due">Due date</label>
+              <label htmlFor="c-due">Due date (finish by)</label>
               <input id="c-due" className="input" type="date" value={form.dueDate} onChange={(e) => update('dueDate', e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="c-complete">Complete by (ours)</label>
+              <label htmlFor="c-complete">Aim to finish (optional)</label>
               <input id="c-complete" className="input" type="date" value={form.completionDate} onChange={(e) => update('completionDate', e.target.value)} />
             </div>
           </div>
+          {form.status === 'Delivered' && (
+            <div className="field">
+              <label htmlFor="c-delivered">Delivered on</label>
+              <input id="c-delivered" className="input" type="date" value={form.deliveryDate} onChange={(e) => update('deliveryDate', e.target.value)} />
+            </div>
+          )}
           {formWarnings.length > 0 && <p className="line-note short" style={{ marginTop: -6, marginBottom: 18 }}>{formWarnings.join('. ')}</p>}
 
           <h3 className="subhead">Contact</h3>
@@ -470,7 +658,7 @@ export default function CustomersPage() {
           <p className="sheet-intro">
             In Excel or Google Sheets, select your order rows (the header row too, if you like), copy, and paste
             below. Columns are matched by their headings: Date, Name, Item Name, Advance Paid, Price, Phone Number,
-            Address, Due Date, Delivery charge, Packaging and Completion date.
+            Address, Due Date, Delivery charge, Packaging, Completion date and Payment mode (COD or Prepaid).
           </p>
 
           {importError && <div className="form-error">{importError}</div>}

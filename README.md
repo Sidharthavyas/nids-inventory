@@ -112,11 +112,69 @@ In product and ongoing forms, a material measured in grams or length can be used
 
 ## Customers
 
-Each order holds: order date, name, item name, advance paid, price, phone, address, due date (promised to the customer), complete by (your own target date), delivery charge, packaging and a status (Pending → Completed → Delivered).
+Each order holds: order number, order date, name, item name, amount paid, price, phone, address, due date (our finish-by deadline), aim-to-finish date, delivered-on date, delivery charge, packaging, payment mode (Prepaid / COD) and a status (Pending → Completed → Delivered, or Cancelled).
 
 Balance = price − advance paid. Delivery and packaging are shown separately and are not added to the balance.
 
 Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe.
+
+## Order dates and payment
+
+- **Order date**: when the order was placed.
+- **Due date (finish by)**: our internal deadline to finish making it. This is what goes on Google Calendar.
+- **Aim to finish**: optional earlier target (stored as `completionDate`).
+- **Delivered on** (`deliveryDate`): when it was actually delivered. Filled in with today when an order is marked Delivered; editable.
+
+Status: Pending → Completed (made) → Delivered, or Cancelled at any point.
+
+**Payment mode** is how the balance is collected: `PREPAID` (before dispatch) or `COD` (on delivery). It is separate from **payment status** (Unpaid / Advance paid / Fully paid), which is always worked out from the amounts. Each order also gets a number such as `NID-1042`.
+
+After updating an existing database, run once (safe to repeat):
+
+```bash
+npm run migrate:orders -- --dry   # preview
+npm run migrate:orders            # apply
+```
+
+It sets `paymentMode` to PREPAID where missing, adds an empty `deliveryDate`, and numbers older orders oldest-first. It does not touch due dates.
+
+## Google Calendar
+
+Every **Pending** order with a due date gets one all-day event on your Google Calendar:
+
+```text
+🧶 Nids Order Due — Custom Couple Doll — Priya
+```
+
+The description has the order number, item, customer name, due date, status, payment mode, amounts and a link back to the order. Phone numbers and addresses are never sent.
+
+- Due date changed → the same event moves. Title/customer/payment changed → the same event updates.
+- Completed, Delivered, Cancelled, deleted, or due date cleared → the event is removed. Reopening brings the same event back.
+- The event id is derived from the order id and a fingerprint is stored on the order, so syncing again never makes duplicates and an unchanged order makes no API call.
+- If Google fails, the order is still saved. The card shows *Google Calendar sync failed · Retry*, and **Sync now** on the Customers page (or the daily cron in `vercel.json`) retries everything and removes leftover events.
+- Edit orders in Nids, not in Google Calendar — changes made there are overwritten on the next sync.
+
+### Setting it up (service account, recommended)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project, then enable **Google Calendar API** (APIs & Services → Library).
+2. IAM & Admin → Service Accounts → **Create service account** (no roles needed). Open it → Keys → Add key → **JSON**. A file downloads.
+3. In [Google Calendar](https://calendar.google.com/) → Settings → your calendar → **Share with specific people** → add the service account's email (`…@….iam.gserviceaccount.com`) with **Make changes to events**.
+4. Add to `.env.local` and to Vercel → Settings → Environment Variables:
+
+```env
+GOOGLE_CALENDAR_ID=you@gmail.com
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account",...whole file on one line...}
+NIDS_APP_URL=https://your-app.vercel.app
+CRON_SECRET=any-long-random-string
+```
+
+5. Redeploy, open **Customers**, press **Sync now**. Existing open orders appear on your calendar.
+
+Instead of the JSON you can set `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY`. Or use your own account with `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GOOGLE_OAUTH_REFRESH_TOKEN` (scope `https://www.googleapis.com/auth/calendar.events`; publish the OAuth app, because refresh tokens of apps left in "Testing" expire after 7 days). Credentials are only read on the server.
+
+Optional: `GOOGLE_CALENDAR_SHOW_AMOUNTS=false` leaves money out of events; `GOOGLE_CALENDAR_SYNC=off` pauses syncing.
+
+API: `GET /api/calendar/sync` (status; runs a full sync when called by Vercel Cron with `CRON_SECRET`), `POST /api/calendar/sync` (Sync now; `{ "force": true }` re-sends everything), `POST /api/customers/:id/calendar` (retry one order).
 
 ## Validation
 
