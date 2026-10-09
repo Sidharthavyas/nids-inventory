@@ -1482,3 +1482,77 @@ textarea {
   color: var(--ink-soft);
   background: var(--cream-deep);
 }
+
+/* ---------- select several orders ---------- */
+
+.item-head {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-selectable {
+  cursor: pointer;
+}
+
+.item-selected {
+  border-color: var(--pink-deep);
+  box-shadow: 0 0 0 2px var(--pink-soft), var(--shadow);
+}
+
+.select-box {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--pink-deep);
+}
+
+.bulk-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-height) + 12px);
+  z-index: 20;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lift);
+}
+
+.bulk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bulk-row .btn-primary,
+.bulk-row .btn-quiet:not(.btn-small) {
+  flex: 1;
+  padding: 0 10px;
+}
+
+.bulk-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.bulk-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pink-deep);
+}
+
+/* Room for the bar so the last cards can scroll above it. */
+.page-selecting {
+  padding-bottom: calc(var(--nav-height) + 230px);
+}

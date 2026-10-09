@@ -116,7 +116,7 @@ Each order holds: order number, order date, name, item name, amount paid, price,
 
 Balance = price − advance paid. Delivery and packaging are shown separately and are not added to the balance.
 
-Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe.
+Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe. Add a `Status` column (Delivered, Completed, Cancelled) to bring in old orders that are already done; with `Advance Paid` equal to the price they count as fully paid on the dashboard. A delivered order without a `Delivery date` uses its order date, or stays blank.
 
 ## Order dates and payment
 

@@ -86,6 +86,12 @@ export default function CustomersPage() {
   const [importError, setImportError] = useState('');
   const [importSaving, setImportSaving] = useState(false);
 
+  // Select mode: tick several orders and change them in one go.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [oldOrders, setOldOrders] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+
   const [calendar, setCalendar] = useState(null);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [retryingId, setRetryingId] = useState(null);
@@ -253,6 +259,50 @@ export default function CustomersPage() {
     }
   }
 
+  // ---------- select several ----------
+
+  function startSelecting() {
+    setSelected(new Set());
+    setOldOrders(false);
+    setSelecting(true);
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  function toggleSelected(id) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function bulkSetStatus(status) {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    const label = ids.length + (ids.length === 1 ? ' order' : ' orders');
+    if (!window.confirm('Mark ' + label + ' as ' + status.toLowerCase() + '?')) return;
+    setBulkSaving(true);
+    try {
+      const result = await api('/api/customers', {
+        method: 'PATCH',
+        body: JSON.stringify({ ids, status, oldOrders }),
+      });
+      setToast(result.updated + (result.updated === 1 ? ' order' : ' orders') + ' marked ' + status.toLowerCase() + calendarNote(result.calendar));
+      stopSelecting();
+      load();
+      loadCalendar();
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setBulkSaving(false);
+    }
+  }
+
   // ---------- import ----------
 
   const existingKeys = useMemo(() => new Set(customers.map(customerKey)), [customers]);
@@ -311,6 +361,7 @@ export default function CustomersPage() {
       return [c.name, c.itemName, c.phone, c.address].some((v) => String(v || '').toLowerCase().includes(query));
     })
     .sort((a, b) => (filter === 'delivered' || filter === 'cancelled' ? -byDue(a, b) : byDue(a, b)));
+  const allShownSelected = shown.length > 0 && shown.every((c) => selected.has(c._id));
 
   const formWarnings = completionWarnings(
     { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
@@ -322,7 +373,7 @@ export default function CustomersPage() {
   const formAdvance = suggestedAdvance(formMoney);
 
   return (
-    <div className="page">
+    <div className={'page' + (selecting ? ' page-selecting' : '')}>
       <div className="page-head">
         <h1>Customers</h1>
         <p>
@@ -335,6 +386,9 @@ export default function CustomersPage() {
       <div className="action-row">
         <button className="btn btn-primary" onClick={openAdd}>+ Customer</button>
         <button className="btn btn-quiet" onClick={openImport}>Paste from sheet</button>
+        {customers.length > 0 && !selecting && (
+          <button className="btn btn-quiet" onClick={startSelecting}>Select</button>
+        )}
       </div>
 
       {calendar && (
@@ -422,12 +476,29 @@ export default function CustomersPage() {
           const sync = c.calendarSync || {};
           return (
             <article
-              className={'item' + (c.status === 'Cancelled' ? ' item-cancelled' : '') + (focusId === c._id ? ' item-focus' : '')}
+              className={
+                'item' +
+                (c.status === 'Cancelled' ? ' item-cancelled' : '') +
+                (focusId === c._id ? ' item-focus' : '') +
+                (selecting ? ' item-selectable' : '') +
+                (selecting && selected.has(c._id) ? ' item-selected' : '')
+              }
               key={c._id}
               id={'order-' + c._id}
+              onClick={selecting ? () => toggleSelected(c._id) : undefined}
             >
               <div className="item-top">
-                <div>
+                {selecting && (
+                  <input
+                    type="checkbox"
+                    className="select-box"
+                    checked={selected.has(c._id)}
+                    onChange={() => toggleSelected(c._id)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={'Select order for ' + c.name}
+                  />
+                )}
+                <div className="item-head">
                   <h3 className="item-name">{c.name}</h3>
                   <p className="item-sub">
                     {orderRef(c)} · {c.orderDate ? 'Ordered ' + formatDate(c.orderDate) : 'No order date'} · {c.status}
@@ -504,6 +575,7 @@ export default function CustomersPage() {
                 </div>
               )}
 
+              {!selecting && (
               <div className="item-actions wrap">
                 {nextStatus[c.status] && (
                   <button className="btn btn-quiet status-btn" onClick={() => setStatus(c, nextStatus[c.status])}>
@@ -527,14 +599,45 @@ export default function CustomersPage() {
                   Delete
                 </button>
               </div>
+              )}
             </article>
           );
         })}
       </div>
 
-      <button className="fab" onClick={openAdd}>
-        + Customer
-      </button>
+      {selecting ? (
+        <div className="bulk-bar" role="region" aria-label="Change selected orders">
+          <div className="bulk-row">
+            <strong>{selected.size} selected</strong>
+            <button
+              className="btn btn-quiet btn-small"
+              onClick={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((c) => c._id)))}
+              disabled={bulkSaving || shown.length === 0}
+            >
+              {allShownSelected ? 'Clear' : 'Select all ' + shown.length}
+            </button>
+          </div>
+          <label className="bulk-check">
+            <input type="checkbox" checked={oldOrders} onChange={(e) => setOldOrders(e.target.checked)} />
+            Old orders: don&apos;t use today as the delivery date
+          </label>
+          <div className="bulk-row">
+            <button className="btn btn-primary" onClick={() => bulkSetStatus('Delivered')} disabled={bulkSaving || selected.size === 0}>
+              {bulkSaving ? 'Saving…' : 'Mark delivered'}
+            </button>
+            <button className="btn btn-quiet" onClick={() => bulkSetStatus('Completed')} disabled={bulkSaving || selected.size === 0}>
+              Mark completed
+            </button>
+            <button className="btn btn-quiet" onClick={stopSelecting} disabled={bulkSaving}>
+              Done
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="fab" onClick={openAdd}>
+          + Customer
+        </button>
+      )}
 
       {open && (
         <Sheet title={editingId ? 'Edit customer' : 'Add customer'} onClose={() => setOpen(false)}>
@@ -658,7 +761,9 @@ export default function CustomersPage() {
           <p className="sheet-intro">
             In Excel or Google Sheets, select your order rows (the header row too, if you like), copy, and paste
             below. Columns are matched by their headings: Date, Name, Item Name, Advance Paid, Price, Phone Number,
-            Address, Due Date, Delivery charge, Packaging, Completion date and Payment mode (COD or Prepaid).
+            Address, Due Date, Delivery charge, Packaging, Completion date, Payment mode (COD or Prepaid), Status
+            and Delivery date. Without a Status column, rows come in as Pending. To add old finished orders, set
+            Status to Delivered and Advance Paid to the full price.
           </p>
 
           {importError && <div className="form-error">{importError}</div>}
@@ -691,6 +796,7 @@ export default function CustomersPage() {
                     <small>
                       {row.values.orderDate ? formatDate(row.values.orderDate) : 'No order date'} → due{' '}
                       {row.values.dueDate ? formatDate(row.values.dueDate) : 'not set'}
+                      {row.values.status !== 'Pending' && <> · {row.values.status}</>}
                     </small>
                     {row.duplicate && <small className="warn">Already saved, skipped</small>}
                     {row.error && <small className="warn">Skipped: {row.error}</small>}
