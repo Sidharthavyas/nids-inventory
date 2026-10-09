@@ -1,5 +1,5 @@
 import { Fraunces, Karla } from 'next/font/google';
-import Nav from '@/components/Nav';
+import Shell from '@/components/Shell';
 import './globals.css';
 
 const display = Fraunces({
@@ -30,10 +30,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={display.variable + ' ' + body.variable}>
       <body>
-        <div className="shell">
-          <Nav />
-          <main>{children}</main>
-        </div>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

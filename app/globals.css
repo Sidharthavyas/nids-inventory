@@ -1559,26 +1559,91 @@ textarea {
 
 /* ---------- login ---------- */
 
-.login-page {
-  min-height: 80vh;
+/* No menu on the login page, so no menu column or bottom-bar space either. */
+.shell.shell-bare {
+  display: block;
+  padding-bottom: 0;
+}
+
+.page.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 24px 18px;
+  background:
+    radial-gradient(circle at 15% 10%, var(--pink-soft) 0, transparent 45%),
+    radial-gradient(circle at 85% 90%, var(--cream-deep) 0, transparent 50%),
+    var(--cream);
 }
 
 .login-card {
   width: 100%;
-  max-width: 380px;
-  padding: 26px 22px;
+  max-width: 400px;
+  padding: 34px 26px 28px;
+  text-align: center;
+  border-radius: 26px;
+  box-shadow: var(--shadow-lift);
+}
+
+.login-logo {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pink-soft);
+}
+
+.login-logo svg {
+  width: 36px;
+  height: 36px;
 }
 
 .login-card h1 {
   margin: 0;
+  font-size: 28px;
 }
 
 .login-sub {
   color: var(--ink-soft);
-  margin: 4px 0 20px;
+  margin: 6px 0 26px;
+}
+
+.login-card form,
+.login-card .notice {
+  text-align: left;
+}
+
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap .input {
+  padding-right: 64px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--pink-deep);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.login-foot {
+  margin: 20px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 
 .logout-btn {

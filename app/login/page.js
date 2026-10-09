@@ -13,6 +13,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [configured, setConfigured] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     fetch('/api/auth/login', { cache: 'no-store' })
@@ -43,6 +44,12 @@ export default function LoginPage() {
   return (
     <div className="page login-page">
       <div className="card login-card">
+        <div className="login-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#c97c86" strokeWidth="1.6">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M6 7c4 2.5 6.5 6 8 11M18 7c-3.5 3-5 7-5.5 11M3.5 14.5c5-1 9.5-4 12-8.5" />
+          </svg>
+        </div>
         <h1>Nidsscrochet</h1>
         <p className="login-sub">Inventory &amp; orders</p>
 
@@ -53,24 +60,36 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={submit} className="stack">
+        <form onSubmit={submit}>
           {error && <div className="form-error">{error}</div>}
           <div className="field">
             <label htmlFor="login-password">Password</label>
-            <input
-              id="login-password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="password-wrap">
+              <input
+                id="login-password"
+                className="input"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
           <button className="btn btn-primary btn-block" type="submit" disabled={busy || !password || !configured}>
             {busy ? 'Checking…' : 'Log in'}
           </button>
         </form>
+
+        <p className="login-foot">You stay logged in on this device for 30 days.</p>
       </div>
     </div>
   );
