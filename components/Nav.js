@@ -85,6 +85,7 @@ function Icon({ name }) {
 
 export default function Nav() {
   const pathname = usePathname();
+  if (pathname === '/login') return null;
 
   return (
     <nav className="bottom-nav" aria-label="Main navigation">

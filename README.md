@@ -192,3 +192,15 @@ Errors come back as `{ error: "message" }` and are shown above the form. Databas
 ## Adding to it later
 
 Everything follows the same shape: a model in `models/`, a route in `app/api/`, a page in `app/`. To add a new field, add it to the model, to the validator in the collection route, and to the form. Nothing else needs to change.
+
+## Login
+
+Every page and API route needs a password. Set `ADMIN_PASSWORD` in Vercel → Settings → Environment Variables (and in `.env.local` for local use), then redeploy. Until it is set, the app stays locked and the login page says so. You stay logged in for 30 days per device; "Log out" is on the dashboard. Changing the password logs out every device. Vercel Cron's calendar sync still works because it sends `CRON_SECRET`.
+
+## Earnings, regulars and backups
+
+- Dashboard → Earnings: money in (paid on all non-cancelled orders), money out (expenses + packaging) and profit, plus sales month by month by order date. Orders without an order date count in the totals but not in a month.
+- Orders can link the made pieces from Products. The order card then shows the made cost and margin (price − made cost − packaging).
+- Regulars (`/regulars`): everyone who ordered, with order count and spend. Similar spellings (Dhruv / Dhurv) are suggested for merging; merge or rename changes the name on all their orders.
+- Downloads: orders and expenses as CSV (Excel), and a full JSON backup of the database from the dashboard.
+

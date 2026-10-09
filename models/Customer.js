@@ -19,6 +19,17 @@ const CalendarSyncSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// A finished piece from the Products page that went into this order. Name and cost are
+// copied when linked, so the order still reads well if the product is later deleted.
+const LinkedProductSchema = new mongoose.Schema(
+  {
+    productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+    name: { type: String, default: '' },
+    cost: { type: Number, min: 0, default: 0 },
+  },
+  { _id: false }
+);
+
 // One customer order, matching the columns of the order sheet.
 const CustomerSchema = new mongoose.Schema(
   {
@@ -48,6 +59,8 @@ const CustomerSchema = new mongoose.Schema(
       enum: ['Pending', 'Completed', 'Delivered', 'Cancelled'],
       default: 'Pending',
     },
+    // Made pieces (from Products) that this order used. Their cost gives the order's margin.
+    products: { type: [LinkedProductSchema], default: [] },
     // Id of the live Google Calendar event for this order, or null when there is none.
     googleCalendarEventId: { type: String, default: null },
     calendarSync: { type: CalendarSyncSchema, default: undefined },

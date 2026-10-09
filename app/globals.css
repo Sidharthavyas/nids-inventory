@@ -1556,3 +1556,123 @@ textarea {
 .page-selecting {
   padding-bottom: calc(var(--nav-height) + 230px);
 }
+
+/* ---------- login ---------- */
+
+.login-page {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 26px 22px;
+}
+
+.login-card h1 {
+  margin: 0;
+}
+
+.login-sub {
+  color: var(--ink-soft);
+  margin: 4px 0 20px;
+}
+
+.logout-btn {
+  font-size: 13px;
+  margin-left: 4px;
+}
+
+/* ---------- small text links under the action buttons ---------- */
+
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: -6px 0 18px;
+  font-size: 14.5px;
+}
+
+/* ---------- made pieces linked to an order ---------- */
+
+.made-note {
+  margin-top: 6px;
+}
+
+.linked-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.linked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--pink-soft);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 6px 6px 12px;
+  font-size: 14px;
+}
+
+.linked-chip button {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--pink-deep);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.field-hint {
+  width: 100%;
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+/* ---------- regulars ---------- */
+
+.lookalike {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--cream);
+  border-radius: var(--radius-field);
+  font-size: 14px;
+}
+
+.lookalike p {
+  margin: 0;
+}
+
+.lookalike p + p {
+  margin-top: 6px;
+}
+
+.person-orders {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.person-orders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14.5px;
+}
+
+.person-orders small {
+  color: var(--ink-soft);
+}

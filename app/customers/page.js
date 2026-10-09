@@ -20,6 +20,8 @@ import {
   suggestedAdvance,
   completionWarnings,
   customerKey,
+  madeCost,
+  orderMargin,
   dueInfo,
   formatDate,
   rowsFromSheet,
@@ -42,6 +44,7 @@ const emptyForm = {
   completionDate: '',
   deliveryDate: '',
   status: 'Pending',
+  productIds: [],
 };
 
 const nextStatus = { Pending: 'Completed', Completed: 'Delivered' };
@@ -92,6 +95,9 @@ export default function CustomersPage() {
   const [oldOrders, setOldOrders] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Made pieces from the Products page, for linking to orders.
+  const [products, setProducts] = useState([]);
+
   const [calendar, setCalendar] = useState(null);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [retryingId, setRetryingId] = useState(null);
@@ -123,12 +129,22 @@ export default function CustomersPage() {
   useEffect(() => {
     load();
     loadCalendar();
+    api('/api/products')
+      .then((list) => setProducts(Array.isArray(list) ? list : []))
+      .catch(() => setProducts([]));
   }, [load, loadCalendar]);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('order');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('order');
     if (id) {
       setFocusId(id);
+      setFilter('all');
+    }
+    // From the Regulars page: /customers?q=Varsha shows all of that person's orders.
+    const q = params.get('q');
+    if (q) {
+      setSearch(q);
       setFilter('all');
     }
   }, []);
@@ -200,6 +216,7 @@ export default function CustomersPage() {
       completionDate: toISODate(customer.completionDate),
       deliveryDate: toISODate(customer.deliveryDate),
       status: customer.status || 'Pending',
+      productIds: (customer.products || []).map((p) => String(p.productId)),
     });
     setFormError('');
     setOpen(true);
@@ -343,6 +360,31 @@ export default function CustomersPage() {
     }
   }
 
+  // ---------- linking made pieces ----------
+
+  // Which order each product is already linked to (other than the one being edited).
+  const linkedTo = useMemo(() => {
+    const map = new Map();
+    for (const c of customers) {
+      if (c._id === editingId) continue;
+      for (const p of c.products || []) map.set(String(p.productId), orderRef(c) + ' ' + c.name);
+    }
+    return map;
+  }, [customers, editingId]);
+
+  const productById = useMemo(() => new Map(products.map((p) => [String(p._id), p])), [products]);
+
+  function linkProduct(id) {
+    if (!id) return;
+    setForm((current) =>
+      current.productIds.includes(id) ? current : { ...current, productIds: [...current.productIds, id] }
+    );
+  }
+
+  function unlinkProduct(id) {
+    setForm((current) => ({ ...current, productIds: current.productIds.filter((x) => x !== id) }));
+  }
+
   // ---------- list ----------
 
   const today = todayISO();
@@ -371,6 +413,15 @@ export default function CustomersPage() {
   const formTotal = orderTotal(formMoney);
   const formBalance = balance(formMoney);
   const formAdvance = suggestedAdvance(formMoney);
+  const formLinked = form.productIds.map((id) => {
+    const p = productById.get(id);
+    const saved = editingId
+      ? (customers.find((c) => c._id === editingId)?.products || []).find((x) => String(x.productId) === id)
+      : null;
+    return { id, name: p ? p.name : saved ? saved.name : 'Deleted product', cost: p ? p.totalCost || 0 : saved ? saved.cost : 0 };
+  });
+  const formMadeCost = round2(formLinked.reduce((sum, p) => sum + Number(p.cost || 0), 0));
+  const formMargin = round2(Number(form.price || 0) - formMadeCost - Number(form.packaging || 0));
 
   return (
     <div className={'page' + (selecting ? ' page-selecting' : '')}>
@@ -390,6 +441,12 @@ export default function CustomersPage() {
           <button className="btn btn-quiet" onClick={startSelecting}>Select</button>
         )}
       </div>
+      {customers.length > 0 && (
+        <div className="link-row">
+          <a className="link-btn" href="/regulars">Regulars</a>
+          <a className="link-btn" href="/api/export?what=orders">Download CSV</a>
+        </div>
+      )}
 
       {calendar && (
         <div className="calendar-bar">
@@ -508,6 +565,12 @@ export default function CustomersPage() {
               </div>
 
               <p className="order-item">{c.itemName}</p>
+              {(c.products || []).length > 0 && (
+                <p className="line-note made-note">
+                  Made: {c.products.map((p) => p.name).join(', ')} · cost {money(madeCost(c))} ·{' '}
+                  <strong className={orderMargin(c) < 0 ? 'late-note' : ''}>margin {money(orderMargin(c))}</strong>
+                </p>
+              )}
 
               <div className="facts">
                 <div>
@@ -666,6 +729,44 @@ export default function CustomersPage() {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="c-products">Made pieces (from Products)</label>
+            <select
+              id="c-products"
+              className="input"
+              value=""
+              onChange={(e) => linkProduct(e.target.value)}
+              disabled={products.length === 0}
+            >
+              <option value="">
+                {products.length === 0 ? 'No products saved yet' : 'Link a made piece… (optional)'}
+              </option>
+              {products
+                .filter((p) => !form.productIds.includes(String(p._id)))
+                .map((p) => (
+                  <option key={p._id} value={String(p._id)}>
+                    {p.name} · {money(p.totalCost || 0)}
+                    {linkedTo.has(String(p._id)) ? ' · already in ' + linkedTo.get(String(p._id)) : ''}
+                  </option>
+                ))}
+            </select>
+            {formLinked.length > 0 && (
+              <div className="linked-list">
+                {formLinked.map((p) => (
+                  <span className="linked-chip" key={p.id}>
+                    {p.name} · {money(p.cost)}
+                    <button type="button" aria-label={'Remove ' + p.name} onClick={() => unlinkProduct(p.id)}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <p className="field-hint">
+                  Made cost {money(formMadeCost)} · margin {money(formMargin)} (price − made cost − packaging)
+                </p>
+              </div>
+            )}
           </div>
 
           <h3 className="subhead">Payment</h3>

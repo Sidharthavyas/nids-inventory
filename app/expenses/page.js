@@ -130,6 +130,10 @@ export default function ExpensesPage() {
 
       {pageError && <div className="notice">{pageError}</div>}
 
+      <div className="link-row">
+        <a className="link-btn" href="/api/export?what=expenses">Download CSV</a>
+      </div>
+
       {!loading && (
         <div className="tiles" style={{ marginBottom: 20 }}>
           <div className="tile">

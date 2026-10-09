@@ -7,7 +7,8 @@ import Expense from '@/models/Expense';
 import Customer from '@/models/Customer';
 import { serverError, round2 } from '@/lib/helpers';
 import { YARN_GROUPS, yarnGroup, unitPrice, lowStockLimit } from '@/lib/categories';
-import { balance, dueInfo, toISODate, daysBetween, completedSummary, isOpenOrder } from '@/lib/customers';
+import { balance, dueInfo, toISODate, daysBetween, completedSummary, isOpenOrder, groupByPerson } from '@/lib/customers';
+import { moneySummary } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
 
@@ -175,6 +176,15 @@ export async function GET() {
           })),
       },
       completed: completedSummary(customers),
+      money: moneySummary(customers, expenses, now),
+      regulars: (() => {
+        const people = groupByPerson(customers);
+        return {
+          people: people.length,
+          repeat: people.filter((p) => p.count >= 2).length,
+          top: people.slice(0, 3).map((p) => ({ key: p.key, name: p.name, count: p.count, spent: p.spent })),
+        };
+      })(),
       expenses: {
         total: round2(expenses.reduce((sum, row) => sum + (row.amount || 0), 0)),
         thisMonth: round2(monthExpenses.reduce((sum, row) => sum + (row.amount || 0), 0)),

@@ -46,6 +46,12 @@ export default function CompletedPage() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
+  // Select mode: tick several orders and ship / mark paid in one go.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [oldOrders, setOldOrders] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setPageError('');
@@ -105,6 +111,65 @@ export default function CompletedPage() {
     }
   }
 
+  // ---------- select several ----------
+
+  function startSelecting() {
+    setSelected(new Set());
+    setOldOrders(false);
+    setSelecting(true);
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  function toggleSelected(id) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // action: 'ship' → Delivered, 'paid' → fully paid. Only orders the action changes are sent.
+  async function bulk(action) {
+    const picked = customers.filter((c) => selected.has(c._id));
+    const targets =
+      action === 'ship'
+        ? picked.filter((c) => completedStage(c) === 'ready')
+        : picked.filter((c) => balance(c) > 0);
+    const skipped = picked.length - targets.length;
+    if (targets.length === 0) {
+      setPageError(action === 'ship' ? 'None of the selected orders are waiting to ship.' : 'All selected orders are already fully paid.');
+      return;
+    }
+    const label = targets.length + (targets.length === 1 ? ' order' : ' orders');
+    const question =
+      action === 'ship'
+        ? 'Mark ' + label + ' as shipped?'
+        : 'Mark ' + label + ' as fully paid? (' + money(targets.reduce((sum, c) => sum + balance(c), 0)) + ' pending)';
+    if (!window.confirm(question + (skipped > 0 ? '\n' + skipped + ' selected order(s) are already done and will be left as they are.' : ''))) return;
+
+    setBulkSaving(true);
+    setPageError('');
+    try {
+      const body =
+        action === 'ship'
+          ? { ids: targets.map((c) => c._id), status: 'Delivered', oldOrders }
+          : { ids: targets.map((c) => c._id), paidInFull: true };
+      const result = await api('/api/customers', { method: 'PATCH', body: JSON.stringify(body) });
+      setToast(result.updated + (result.updated === 1 ? ' order' : ' orders') + (action === 'ship' ? ' marked shipped' : ' marked fully paid'));
+      stopSelecting();
+      load();
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setBulkSaving(false);
+    }
+  }
+
   // ---------- list ----------
 
   const completed = customers.filter((c) => completedStage(c));
@@ -121,9 +186,12 @@ export default function CompletedPage() {
     .sort(byStage);
 
   const paged = paginate(shown, page, PER_PAGE);
+  const allShownSelected = shown.length > 0 && shown.every((c) => selected.has(c._id));
+  const pickedReady = customers.filter((c) => selected.has(c._id) && completedStage(c) === 'ready').length;
+  const pickedUnpaid = customers.filter((c) => selected.has(c._id) && balance(c) > 0).length;
 
   return (
-    <div className="page">
+    <div className={'page' + (selecting ? ' page-selecting' : '')}>
       <div className="page-head">
         <h1>Completed orders</h1>
         <p>
@@ -214,6 +282,14 @@ export default function CompletedPage() {
 
           <h2 className="section-title">Orders</h2>
 
+          {!selecting && (
+            <div className="action-row">
+              <button className="btn btn-quiet" onClick={startSelecting}>
+                Select
+              </button>
+            </div>
+          )}
+
           <input
             className="input search"
             type="search"
@@ -253,6 +329,9 @@ export default function CompletedPage() {
               <OrderCard
                 key={c._id}
                 customer={c}
+                selecting={selecting}
+                selected={selected.has(c._id)}
+                onToggle={() => toggleSelected(c._id)}
                 busy={busyId === c._id}
                 onShip={() => patch(c, { status: 'Delivered' }, c.name + ' marked shipped')}
                 onPay={() => openPayment(c)}
@@ -315,21 +394,69 @@ export default function CompletedPage() {
         </Sheet>
       )}
 
+      {selecting && (
+        <div className="bulk-bar" role="region" aria-label="Change selected orders">
+          <div className="bulk-row">
+            <strong>{selected.size} selected</strong>
+            <button
+              className="btn btn-quiet btn-small"
+              onClick={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((c) => c._id)))}
+              disabled={bulkSaving || shown.length === 0}
+            >
+              {allShownSelected ? 'Clear' : 'Select all ' + shown.length}
+            </button>
+          </div>
+          <label className="bulk-check">
+            <input type="checkbox" checked={oldOrders} onChange={(e) => setOldOrders(e.target.checked)} />
+            Old orders: don&apos;t use today as the delivery date
+          </label>
+          <div className="bulk-row">
+            <button className="btn btn-primary" onClick={() => bulk('ship')} disabled={bulkSaving || pickedReady === 0}>
+              {bulkSaving ? 'Saving…' : 'Mark shipped' + (pickedReady ? ' (' + pickedReady + ')' : '')}
+            </button>
+            <button className="btn btn-quiet" onClick={() => bulk('paid')} disabled={bulkSaving || pickedUnpaid === 0}>
+              Fully paid{pickedUnpaid ? ' (' + pickedUnpaid + ')' : ''}
+            </button>
+            <button className="btn btn-quiet" onClick={stopSelecting} disabled={bulkSaving}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
       <Toast message={toast} onDone={() => setToast('')} />
     </div>
   );
 }
 
-function OrderCard({ customer: c, busy, onShip, onPay }) {
+function OrderCard({ customer: c, busy, onShip, onPay, selecting, selected, onToggle }) {
   const stage = completedStage(c);
   const info = COMPLETED_STAGES[stage];
   const pending = balance(c);
   const cod = paymentModeOf(c) === 'COD';
 
   return (
-    <article className={'item' + (stage === 'finished' ? ' item-finished' : '')}>
+    <article
+      className={
+        'item' +
+        (stage === 'finished' ? ' item-finished' : '') +
+        (selecting ? ' item-selectable' : '') +
+        (selecting && selected ? ' item-selected' : '')
+      }
+      onClick={selecting ? onToggle : undefined}
+    >
       <div className="item-top">
-        <div>
+        {selecting && (
+          <input
+            type="checkbox"
+            className="select-box"
+            checked={selected}
+            onChange={onToggle}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={'Select order for ' + c.name}
+          />
+        )}
+        <div className="item-head">
           <h3 className="item-name">{c.name}</h3>
           <p className="item-sub">
             {orderRef(c) ? orderRef(c) + ' · ' : ''}
@@ -377,7 +504,7 @@ function OrderCard({ customer: c, busy, onShip, onPay }) {
           </svg>
           <span>Order finished</span>
         </div>
-      ) : (
+      ) : selecting ? null : (
         <div className="item-actions wrap">
           {stage === 'ready' && (
             <button className="btn btn-quiet status-btn" onClick={onShip} disabled={busy}>

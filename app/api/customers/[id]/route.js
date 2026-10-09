@@ -4,6 +4,7 @@ import { fail, serverError, text, toNumber, round2, money } from '@/lib/helpers'
 import { validateCustomer } from '@/lib/validation';
 import { CUSTOMER_STATUSES, orderTotal, amountReceived, indiaTodayISO, dateFromISO } from '@/lib/customers';
 import { syncOrderCalendarInline, removeDeletedOrderEvent } from '@/lib/calendarSync';
+import { withLinkedProducts } from '@/lib/linkProducts';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -38,7 +39,7 @@ export async function PUT(request, { params }) {
     if (!existing) return fail('That customer no longer exists.', 404);
     data.deliveryDate = deliveryDateFor(data.status, data.deliveryDate, existing.deliveryDate);
 
-    const customer = await Customer.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+    const customer = await Customer.findByIdAndUpdate(id, await withLinkedProducts(data), { new: true, runValidators: true });
     if (!customer) return fail('That customer no longer exists.', 404);
     const calendar = await syncOrderCalendarInline(customer.toObject());
     return Response.json({ ...customer.toObject(), calendar });
