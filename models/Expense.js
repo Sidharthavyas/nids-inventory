@@ -22,4 +22,6 @@ const ExpenseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ExpenseSchema.index({ purchasedAt: 1 });
+
 export default mongoose.models.Expense || mongoose.model('Expense', ExpenseSchema);

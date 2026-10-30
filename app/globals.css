@@ -1016,7 +1016,7 @@ textarea {
 
 @media (max-width: 959px) {
   .bottom-nav {
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(8, 1fr);
   }
 
   .nav-link {

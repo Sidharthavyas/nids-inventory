@@ -11,6 +11,7 @@ const links = [
   { href: '/customers', label: 'Customers' },
   { href: '/completed', label: 'Completed' },
   { href: '/expenses', label: 'Expenses' },
+  { href: '/stats', label: 'Monthly' },
 ];
 
 function Icon({ name }) {
@@ -63,6 +64,15 @@ function Icon({ name }) {
       <svg {...common}>
         <circle cx="9" cy="8.5" r="3.2" />
         <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.3c1.7.6 2.8 2.2 3.1 4.7" />
+      </svg>
+    );
+  }
+
+  if (name === 'Monthly') {
+    return (
+      <svg {...common}>
+        <path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4" />
+        <path d="M8.5 17v-2.5M12 17v-4M15.5 17v-1.5" />
       </svg>
     );
   }

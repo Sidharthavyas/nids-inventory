@@ -73,4 +73,7 @@ CustomerSchema.index(
   { unique: true, partialFilterExpression: { orderNumber: { $type: 'number' } } }
 );
 
+// Monthly stats look orders up by date.
+CustomerSchema.index({ orderDate: 1 });
+
 export default mongoose.models.Customer || mongoose.model('Customer', CustomerSchema);

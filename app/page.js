@@ -375,6 +375,9 @@ export default function DashboardPage() {
                       real profit is that much lower.
                     </p>
                   )}
+                  <Link href="/stats" className="btn btn-quiet btn-block">
+                    See full monthly stats
+                  </Link>
                 </div>
               </>
             )}
