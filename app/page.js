@@ -72,11 +72,6 @@ export default function DashboardPage() {
   const [yarnPage, setYarnPage] = useState(1);
   const [allMonths, setAllMonths] = useState(false);
 
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    window.location.assign('/login');
-  }
-
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -98,22 +93,10 @@ export default function DashboardPage() {
 
   return (
     <>
-      <div className="brandmark">
-        <svg className="knot" viewBox="0 0 24 24" fill="none" stroke="#e8a0a8" strokeWidth="1.6">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M6 7c4 2.5 6.5 6 8 11M18 7c-3.5 3-5 7-5.5 11M3.5 14.5c5-1 9.5-4 12-8.5" />
-        </svg>
-        <span>Nidsscrochet</span>
-        <small>{today}</small>
-        <button className="link-btn logout-btn" onClick={logout}>
-          Log out
-        </button>
-      </div>
-
       <div className="page">
         <div className="page-head">
           <h1>Your basket today</h1>
-          <p>What is left, what your products took, and what it is all worth.</p>
+          <p>{today} · what is left, what your products took, and what it is all worth.</p>
         </div>
 
         {error && <div className="notice">{error}</div>}

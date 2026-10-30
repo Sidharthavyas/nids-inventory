@@ -58,9 +58,9 @@ export default function StatsPage() {
         <p>Orders, money in and costs for one month, by order date.</p>
       </div>
 
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <button className="btn btn-quiet btn-small" onClick={() => setKey(shiftMonth(key, -1))} aria-label="Previous month">
-          ‹ Prev
+      <div className="month-switch">
+        <button className="month-arrow" onClick={() => setKey(shiftMonth(key, -1))} aria-label="Previous month">
+          ‹
         </button>
         <input
           type="month"
@@ -68,15 +68,15 @@ export default function StatsPage() {
           value={key}
           max={current}
           onChange={(e) => e.target.value && setKey(e.target.value)}
-          style={{ maxWidth: 180, textAlign: 'center' }}
+          aria-label="Month"
         />
         <button
-          className="btn btn-quiet btn-small"
+          className="month-arrow"
           onClick={() => setKey(shiftMonth(key, 1))}
           disabled={key >= current}
           aria-label="Next month"
         >
-          Next ›
+          ›
         </button>
       </div>
 

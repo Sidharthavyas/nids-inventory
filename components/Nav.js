@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -93,18 +94,52 @@ function Icon({ name }) {
   );
 }
 
+function Brand() {
+  return (
+    <Link href="/" className="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#e8a0a8" strokeWidth="1.6" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M6 7c4 2.5 6.5 6 8 11M18 7c-3.5 3-5 7-5.5 11M3.5 14.5c5-1 9.5-4 12-8.5" />
+      </svg>
+      <span>Nidsscrochet</span>
+    </Link>
+  );
+}
+
+async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  window.location.assign('/login');
+}
+
+// Phones: a top bar with a menu button on the right that drops the links down.
+// Wide screens: the same links as a side rail (see .side-nav in globals.css).
 export default function Nav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  // Close the menu after moving to another page.
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [open]);
+
   if (pathname === '/login') return null;
 
-  return (
-    <nav className="bottom-nav" aria-label="Main navigation">
-      {links.map((link) => {
-        const active =
-          link.href === '/'
-            ? pathname === '/'
-            : pathname.startsWith(link.href);
+  const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const current = links.find((link) => isActive(link.href));
 
+  const list = (
+    <>
+      {links.map((link) => {
+        const active = isActive(link.href);
         return (
           <Link
             key={link.href}
@@ -113,13 +148,47 @@ export default function Nav() {
             aria-current={active ? 'page' : undefined}
           >
             <Icon name={link.label} />
-
             <span>{link.label}</span>
-
-            <span className="nav-dot" />
           </Link>
         );
       })}
-    </nav>
+      <button type="button" className="nav-link nav-logout" onClick={logout}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9" />
+        </svg>
+        <span>Log out</span>
+      </button>
+    </>
+  );
+
+  return (
+    <>
+      <header className="topbar">
+        <Brand />
+        {current && current.href !== '/' && <span className="topbar-page">{current.label}</span>}
+        <button
+          type="button"
+          className={open ? 'menu-btn open' : 'menu-btn'}
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-expanded={open}
+          aria-controls="menu-panel"
+          onClick={() => setOpen(!open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+      </header>
+
+      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
+      <nav id="menu-panel" className={open ? 'menu-panel open' : 'menu-panel'} aria-label="Main navigation" hidden={!open}>
+        {list}
+      </nav>
+
+      <nav className="side-nav" aria-label="Main navigation">
+        <Brand />
+        {list}
+      </nav>
+    </>
   );
 }

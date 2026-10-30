@@ -435,7 +435,7 @@ export default function CustomersPage() {
       </div>
 
       <div className="action-row">
-        <button className="btn btn-primary" onClick={openAdd}>+ Customer</button>
+        <button className="btn btn-primary desktop-add" onClick={openAdd}>+ Customer</button>
         <button className="btn btn-quiet" onClick={openImport}>Paste from sheet</button>
         {customers.length > 0 && !selecting && (
           <button className="btn btn-quiet" onClick={startSelecting}>Select</button>
