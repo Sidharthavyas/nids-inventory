@@ -1,0 +1,13 @@
+{
+  "appId": "in.nidsscrochet.inventory",
+  "appName": "Nids Inventory",
+  "webDir": "www",
+  "server": {
+    "url": "https://nids-inventory.vercel.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#fbf5f0"
+  }
+}

@@ -1843,3 +1843,220 @@ textarea {
   opacity: 0.4;
   cursor: default;
 }
+
+/* ------------------------------------------------------------------
+   Floating add button, exports, itemised expenses, small UI fixes.
+------------------------------------------------------------------- */
+
+.btn-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 22px 0 18px;
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+  background: linear-gradient(135deg, var(--pink) 0%, var(--pink-deep) 100%);
+  box-shadow: 0 8px 22px rgba(201, 124, 134, 0.38);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  transition: transform 0.15s ease;
+}
+
+.fab:active {
+  transform: scale(0.96);
+}
+
+.fab .btn-icon {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 960px) {
+  .fab {
+    display: none;
+  }
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.link-btn .btn-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Two inputs side by side never push the sheet wider than the phone (date inputs did). */
+.field-row > *,
+.field {
+  min-width: 0;
+}
+
+input[type='date'].input,
+input[type='month'].input {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+}
+
+.field-row.three {
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 10px;
+}
+
+.field-row.three .field {
+  margin-bottom: 8px;
+}
+
+.action-row .btn {
+  padding: 0 10px;
+  font-size: 15px;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.filter-total {
+  margin: 4px 0 14px;
+  font-size: 14.5px;
+  color: var(--ink-soft);
+}
+
+.filter-total strong {
+  color: var(--ink);
+}
+
+.wrap-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.amount-tag {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--cream-deep);
+}
+
+/* line items inside an expense card */
+.expense-items {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  background: var(--cream);
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.expense-items li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14.5px;
+}
+
+.expense-items li > span:first-child {
+  min-width: 0;
+}
+
+.expense-items strong {
+  font-weight: 600;
+}
+
+.expense-items em {
+  font-style: normal;
+  color: var(--pink-deep);
+}
+
+.expense-items small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.expense-items li > span:last-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.line-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.danger-text {
+  color: var(--danger) !important;
+}
+
+/* export page */
+.export-list {
+  display: grid;
+  gap: 10px;
+}
+
+.export-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.export-option.on {
+  border-color: var(--pink);
+  background: var(--pink-soft);
+}
+
+.export-option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--pink-deep);
+}
+
+.export-option strong {
+  display: block;
+  font-weight: 600;
+}
+
+.export-option small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.export-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+@media (min-width: 640px) {
+  .export-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}

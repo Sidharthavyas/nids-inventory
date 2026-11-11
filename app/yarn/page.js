@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import Fab from '@/components/Fab';
+import ExportButton from '@/components/ExportButton';
 import { api } from '@/lib/api';
 import { money, grams, round2 } from '@/lib/helpers';
 import { YARN_GROUPS, groupYarns, yarnCategories, yarnCategoryLabel, NO_YARN_CATEGORY } from '@/lib/categories';
@@ -134,6 +136,11 @@ export default function YarnPage() {
         Add yarn
       </button>
 
+      <div className="link-row">
+        <ExportButton what="yarns" label="Export yarn CSV" className="link-btn" />
+        <a className="link-btn" href="/export">More exports</a>
+      </div>
+
       {pageError && <div className="notice">{pageError}</div>}
 
       {loading && (
@@ -243,9 +250,7 @@ export default function YarnPage() {
           </section>
         ))}
 
-      <button className="fab" onClick={openAdd}>
-        + Yarn
-      </button>
+      <Fab onClick={openAdd} label="Add yarn" />
 
       {open && (
         <Sheet title={editingId ? 'Edit yarn' : 'Add yarn'} onClose={() => setOpen(false)}>

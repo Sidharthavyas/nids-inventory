@@ -13,6 +13,7 @@ const links = [
   { href: '/completed', label: 'Completed' },
   { href: '/expenses', label: 'Expenses' },
   { href: '/stats', label: 'Monthly' },
+  { href: '/export', label: 'Export' },
 ];
 
 function Icon({ name }) {
@@ -74,6 +75,14 @@ function Icon({ name }) {
       <svg {...common}>
         <path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4" />
         <path d="M8.5 17v-2.5M12 17v-4M15.5 17v-1.5" />
+      </svg>
+    );
+  }
+
+  if (name === 'Export') {
+    return (
+      <svg {...common}>
+        <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
       </svg>
     );
   }

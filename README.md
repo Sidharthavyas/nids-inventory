@@ -114,7 +114,14 @@ In product and ongoing forms, a material measured in grams or length can be used
 
 Each order holds: order number, order date, name, item name, amount paid, price, phone, address, due date (our finish-by deadline), aim-to-finish date, delivered-on date, delivery charge, packaging, payment mode (Prepaid / COD) and a status (Pending → Completed → Delivered, or Cancelled).
 
-Balance = price − advance paid. Delivery and packaging are shown separately and are not added to the balance.
+**Price is what the customer pays.** Shipping and packaging are *your* costs: they are taken out of the price, never added to the customer's bill.
+
+```text
+price ₹900 · shipping ₹70 · packaging ₹50
+customer pays ₹900 · balance = ₹900 − paid · you keep ₹780
+```
+
+Profit on the dashboard, Monthly stats and exports = money in − expenses − shipping − packaging. Older orders that were marked "paid in full" as price + shipping are read as paid up to the price.
 
 Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe. Add a `Status` column (Delivered, Completed, Cancelled) to bring in old orders that are already done; with `Advance Paid` equal to the price they count as fully paid on the dashboard. A delivered order without a `Delivery date` uses its order date, or stays blank.
 
@@ -202,5 +209,23 @@ Every page and API route needs a password. Set `ADMIN_PASSWORD` in Vercel → Se
 - Dashboard → Earnings: money in (paid on all non-cancelled orders), money out (expenses + packaging) and profit, plus sales month by month by order date. Orders without an order date count in the totals but not in a month.
 - Orders can link the made pieces from Products. The order card then shows the made cost and margin (price − made cost − packaging).
 - Regulars (`/regulars`): everyone who ordered, with order count and spend. Similar spellings (Dhruv / Dhurv) are suggested for merging; merge or rename changes the name on all their orders.
-- Downloads: orders and expenses as CSV (Excel), and a full JSON backup of the database from the dashboard.
+- Export (`/export`): pick This month, Last month, Last 3 months, This year, Last year, All time, one month, or custom dates, then download any of: Monthly revenue, Orders, Customers (one row per person), Expenses, Expense items, Yarn stock, Materials stock, Products. Plus a full JSON backup. API: `/api/export?what=…&from=yyyy-mm-dd&to=yyyy-mm-dd`.
+
+## Expenses, item by item
+
+An expense can be one amount, or a list of items: name, kind (Safety eyes, Bouquet wrapping sheet… or type a new kind), quantity, unit and price each. The total is worked out from the items. Categories (Yarn, Material, Packaging, Shipping, Other) can be extended with "+ Create new category". Kinds and item names you have used before are suggested next time.
+
+## Android app (APK)
+
+`mobile/` is a Capacitor shell that opens the live site (`https://nids-inventory.vercel.app`, set in `mobile/capacitor.config.json`) as an app. Changes to the site show up in the app as soon as they are deployed — no new APK needed. Exports open the Android share sheet so you can save to Files/Drive or send them.
+
+Rebuild the APK (needs JDK 21 and the Android SDK):
+
+```bash
+cd mobile
+npm install
+npm run android:init                     # first time only: creates android/ with icons (not kept in git)
+npx cap sync android
+cd android && ./gradlew assembleDebug   # → android/app/build/outputs/apk/debug/app-debug.apk
+```
 

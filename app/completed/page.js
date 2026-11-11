@@ -16,6 +16,8 @@ import {
   formatDate,
   orderRef,
   orderTotal,
+  orderCosts,
+  orderNet,
   paymentModeOf,
 } from '@/lib/customers';
 
@@ -229,17 +231,21 @@ export default function CompletedPage() {
       {!loading && completed.length > 0 && (
         <>
           <section className="card stack money-card">
-            <div className="bar-head">
-              <span>Total making</span>
-              <span>{money(summary.making)}</span>
+            <div className="bar-head money-total">
+              <span>Customers pay</span>
+              <span>{money(summary.total)}</span>
             </div>
             <div className="bar-head">
-              <span>Delivery charges</span>
-              <span>{money(summary.delivery)}</span>
+              <span>Shipping cost</span>
+              <span>−{money(summary.delivery)}</span>
+            </div>
+            <div className="bar-head">
+              <span>Packaging cost</span>
+              <span>−{money(summary.packaging)}</span>
             </div>
             <div className="bar-head money-total">
-              <span>Total we get</span>
-              <span>{money(summary.total)}</span>
+              <span>You keep</span>
+              <span>{money(summary.net)}</span>
             </div>
 
             <div className="bar-track" aria-hidden="true">
@@ -349,12 +355,8 @@ export default function CompletedPage() {
 
           <div className="summary" style={{ marginTop: 0, marginBottom: 18 }}>
             <div className="summary-row">
-              <span>Making</span>
+              <span>Price</span>
               <span>{money(paying.price)}</span>
-            </div>
-            <div className="summary-row">
-              <span>Delivery</span>
-              <span>{money(paying.deliveryCharge)}</span>
             </div>
             <div className="summary-row">
               <span>Received so far</span>
@@ -470,17 +472,17 @@ function OrderCard({ customer: c, busy, onShip, onPay, selecting, selected, onTo
       </div>
 
       <div className="used-list">
-        <div className="used-row">
-          <span>Making</span>
-          <span>{money(c.price)}</span>
-        </div>
-        <div className="used-row">
-          <span>Delivery</span>
-          <span>{money(c.deliveryCharge)}</span>
-        </div>
         <div className="used-row money-total">
-          <span>Total</span>
+          <span>Price</span>
           <span>{money(orderTotal(c))}</span>
+        </div>
+        <div className="used-row">
+          <span>Shipping + packaging</span>
+          <span>−{money(orderCosts(c))}</span>
+        </div>
+        <div className="used-row">
+          <span>You keep</span>
+          <span>{money(orderNet(c))}</span>
         </div>
         {stage !== 'finished' && (
           <>

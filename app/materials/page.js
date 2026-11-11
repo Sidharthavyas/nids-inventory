@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import Fab from '@/components/Fab';
+import ExportButton from '@/components/ExportButton';
 import CategoryField from '@/components/CategoryField';
 import UnitPicker from '@/components/UnitPicker';
 import { api } from '@/lib/api';
@@ -129,6 +131,11 @@ export default function MaterialsPage() {
         Add material
       </button>
 
+      <div className="link-row">
+        <ExportButton what="materials" label="Export materials CSV" className="link-btn" />
+        <a className="link-btn" href="/export">More exports</a>
+      </div>
+
       {pageError && <div className="notice">{pageError}</div>}
 
       {loading && (
@@ -231,9 +238,7 @@ export default function MaterialsPage() {
         </section>
       ))}
 
-      <button className="fab" onClick={openAdd}>
-        + Material
-      </button>
+      <Fab onClick={openAdd} label="Add material" />
 
       {open && (
         <Sheet title={editingId ? 'Edit material' : 'Add material'} onClose={() => setOpen(false)}>

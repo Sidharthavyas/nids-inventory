@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import Fab, { PlusIcon } from '@/components/Fab';
 import { api } from '@/lib/api';
 import { money, round2 } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
+import ExportButton from '@/components/ExportButton';
 import {
   CUSTOMER_STATUSES,
   PAYMENT_MODES,
@@ -15,6 +17,8 @@ import {
   isOpenOrder,
   orderRef,
   orderTotal,
+  amountReceived,
+  orderNet,
   paymentModeOf,
   paymentStatus,
   suggestedAdvance,
@@ -208,7 +212,8 @@ export default function CustomersPage() {
       address: customer.address || '',
       itemName: customer.itemName || '',
       price: String(customer.price ?? ''),
-      advancePaid: String(customer.advancePaid ?? 0),
+      // Older orders marked paid in full stored price + shipping; the customer only pays the price.
+      advancePaid: String(Math.min(Number(customer.advancePaid ?? 0), Number(customer.price ?? 0))),
       deliveryCharge: String(customer.deliveryCharge ?? 0),
       packaging: String(customer.packaging ?? 0),
       paymentMode: paymentModeOf(customer),
@@ -409,7 +414,7 @@ export default function CustomersPage() {
     { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
     today
   );
-  const formMoney = { price: form.price, advancePaid: form.advancePaid, deliveryCharge: form.deliveryCharge };
+  const formMoney = { price: form.price, advancePaid: form.advancePaid, deliveryCharge: form.deliveryCharge, packaging: form.packaging };
   const formTotal = orderTotal(formMoney);
   const formBalance = balance(formMoney);
   const formAdvance = suggestedAdvance(formMoney);
@@ -421,7 +426,7 @@ export default function CustomersPage() {
     return { id, name: p ? p.name : saved ? saved.name : 'Deleted product', cost: p ? p.totalCost || 0 : saved ? saved.cost : 0 };
   });
   const formMadeCost = round2(formLinked.reduce((sum, p) => sum + Number(p.cost || 0), 0));
-  const formMargin = round2(Number(form.price || 0) - formMadeCost - Number(form.packaging || 0));
+  const formMargin = round2(orderNet(formMoney) - formMadeCost);
 
   return (
     <div className={'page' + (selecting ? ' page-selecting' : '')}>
@@ -435,7 +440,9 @@ export default function CustomersPage() {
       </div>
 
       <div className="action-row">
-        <button className="btn btn-primary desktop-add" onClick={openAdd}>+ Customer</button>
+        <button className="btn btn-primary desktop-add" onClick={openAdd}>
+          <PlusIcon /> New order
+        </button>
         <button className="btn btn-quiet" onClick={openImport}>Paste from sheet</button>
         {customers.length > 0 && !selecting && (
           <button className="btn btn-quiet" onClick={startSelecting}>Select</button>
@@ -444,7 +451,9 @@ export default function CustomersPage() {
       {customers.length > 0 && (
         <div className="link-row">
           <a className="link-btn" href="/regulars">Regulars</a>
-          <a className="link-btn" href="/api/export?what=orders">Download CSV</a>
+          <ExportButton what="orders" label="Orders CSV" className="link-btn" />
+          <ExportButton what="customers" label="Customers CSV" className="link-btn" />
+          <a className="link-btn" href="/export">More exports</a>
         </div>
       )}
 
@@ -478,7 +487,7 @@ export default function CustomersPage() {
 
       {!loading && customers.length === 0 && !pageError && (
         <div className="empty">
-          <h3>No customer orders yet</h3>
+          <h3>No orders yet</h3>
           <p>Add orders one by one, or copy the rows from your order sheet and paste them in.</p>
           <button className="btn btn-primary btn-block" onClick={openImport}>
             Paste from sheet
@@ -578,18 +587,18 @@ export default function CustomersPage() {
                   <p className="fact-value">{money(c.price)}</p>
                 </div>
                 <div>
-                  <p className="fact-label">Delivery · packaging</p>
+                  <p className="fact-label">Shipping · packaging</p>
                   <p className="fact-value">
-                    {money(c.deliveryCharge)} · {money(c.packaging)}
+                    −{money(c.deliveryCharge)} · −{money(c.packaging)}
                   </p>
                 </div>
                 <div>
-                  <p className="fact-label">Total with delivery</p>
-                  <p className="fact-value">{money(orderTotal(c))}</p>
+                  <p className="fact-label">You keep</p>
+                  <p className="fact-value">{money(orderNet(c))}</p>
                 </div>
                 <div>
                   <p className="fact-label">Paid so far</p>
-                  <p className="fact-value">{money(c.advancePaid)}</p>
+                  <p className="fact-value">{money(amountReceived(c))}</p>
                 </div>
                 <div>
                   <p className="fact-label">{cod ? 'Collect on delivery' : 'Balance'}</p>
@@ -697,13 +706,11 @@ export default function CustomersPage() {
           </div>
         </div>
       ) : (
-        <button className="fab" onClick={openAdd}>
-          + Customer
-        </button>
+        <Fab onClick={openAdd} label="New order" />
       )}
 
       {open && (
-        <Sheet title={editingId ? 'Edit customer' : 'Add customer'} onClose={() => setOpen(false)}>
+        <Sheet title={editingId ? 'Edit order' : 'New order'} onClose={() => setOpen(false)}>
           {formError && <div className="form-error">{formError}</div>}
 
           <div className="field">
@@ -763,7 +770,7 @@ export default function CustomersPage() {
                   </span>
                 ))}
                 <p className="field-hint">
-                  Made cost {money(formMadeCost)} · margin {money(formMargin)} (price − made cost − packaging)
+                  Made cost {money(formMadeCost)} · margin {money(formMargin)} (price − made cost − shipping − packaging)
                 </p>
               </div>
             )}
@@ -772,7 +779,7 @@ export default function CustomersPage() {
           <h3 className="subhead">Payment</h3>
           <div className="field-row">
             <div className="field">
-              <label htmlFor="c-price">Price (₹)</label>
+              <label htmlFor="c-price">Price customer pays (₹)</label>
               <input id="c-price" className="input" type="number" inputMode="decimal" min="0" value={form.price} placeholder="2300" onChange={(e) => update('price', e.target.value)} />
             </div>
             <div className="field">
@@ -782,11 +789,11 @@ export default function CustomersPage() {
           </div>
           <div className="field-row">
             <div className="field">
-              <label htmlFor="c-delivery">Delivery charge (₹)</label>
+              <label htmlFor="c-delivery">Shipping cost (₹)</label>
               <input id="c-delivery" className="input" type="number" inputMode="decimal" min="0" value={form.deliveryCharge} onChange={(e) => update('deliveryCharge', e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="c-packaging">Packaging (₹)</label>
+              <label htmlFor="c-packaging">Packaging cost (₹)</label>
               <input id="c-packaging" className="input" type="number" inputMode="decimal" min="0" value={form.packaging} onChange={(e) => update('packaging', e.target.value)} />
             </div>
           </div>
@@ -804,9 +811,13 @@ export default function CustomersPage() {
               <p className="input input-static">{PAYMENT_STATUS_LABELS[paymentStatus(formMoney)]}</p>
             </div>
           </div>
+          <p className="field-hint" style={{ marginTop: -6, marginBottom: 12 }}>
+            Shipping and packaging are your costs. They are taken out of the price, not added to the customer&apos;s bill.
+          </p>
           <div className="hint">
-            <strong>{money(formTotal)}</strong> total (price + delivery) ·{' '}
-            <strong>{money(formBalance)}</strong> {form.paymentMode === 'COD' ? 'to collect on delivery' : 'still to collect'}
+            Customer pays <strong>{money(formTotal)}</strong> · <strong>{money(formBalance)}</strong>{' '}
+            {form.paymentMode === 'COD' ? 'to collect on delivery' : 'still to collect'} · you keep{' '}
+            <strong>{money(orderNet(formMoney))}</strong> after shipping + packaging
             {formTotal > 0 && Number(form.advancePaid || 0) !== formAdvance && (
               <>
                 {' · '}
@@ -848,7 +859,7 @@ export default function CustomersPage() {
 
           <div className="sheet-actions">
             <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add customer'}
+              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Save order'}
             </button>
             <button className="btn btn-quiet" onClick={() => setOpen(false)} disabled={saving}>
               Cancel

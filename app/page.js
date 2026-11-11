@@ -7,6 +7,7 @@ import { money, grams } from '@/lib/helpers';
 import { amount } from '@/lib/categories';
 import { formatDate } from '@/lib/customers';
 import Pager, { paginate } from '@/components/Pager';
+import ExportButton from '@/components/ExportButton';
 
 const YARN_PER_PAGE = 8;
 
@@ -26,7 +27,7 @@ function MonthRows({ months, showAll }) {
         <div className="bar-fill" style={{ width: (m.sales / top) * 100 + '%' }} />
       </div>
       <p className="stock-note">
-        {m.orders} {m.orders === 1 ? 'order' : 'orders'} · spent {money(m.expenses + m.packaging)} ·{' '}
+        {m.orders} {m.orders === 1 ? 'order' : 'orders'} · spent {money(m.expenses + m.packaging + (m.delivery || 0))} ·{' '}
         <span className={m.net < 0 ? 'late-note' : ''}>net {money(m.net)}</span>
       </p>
     </div>
@@ -245,7 +246,7 @@ export default function DashboardPage() {
                   <div className="tile">
                     <p className="tile-label">To collect</p>
                     <p className="tile-value">{money(data.customers.toCollect)}</p>
-                    <p className="tile-note">price + delivery − paid</p>
+                    <p className="tile-note">price − paid</p>
                   </div>
                 </div>
 
@@ -287,7 +288,7 @@ export default function DashboardPage() {
                   <div className="tile">
                     <p className="tile-label">Money received</p>
                     <p className="tile-value">{money(data.completed.received)}</p>
-                    <p className="tile-note">of {money(data.completed.total)} incl. delivery</p>
+                    <p className="tile-note">of {money(data.completed.total)}</p>
                   </div>
                   <div className="tile">
                     <p className="tile-label">Money pending</p>
@@ -318,8 +319,8 @@ export default function DashboardPage() {
                   </div>
                   <div className="tile">
                     <p className="tile-label">Money out</p>
-                    <p className="tile-value">{money(data.money.expenses + data.money.packaging)}</p>
-                    <p className="tile-note">expenses + packaging</p>
+                    <p className="tile-value">{money(data.money.expenses + data.money.packaging + data.money.delivery)}</p>
+                    <p className="tile-note">expenses + shipping + packaging</p>
                   </div>
                   <div className="tile">
                     <p className="tile-label">Profit</p>
@@ -350,12 +351,6 @@ export default function DashboardPage() {
                       {data.money.earlier.orders > 0 &&
                         data.money.earlier.orders + ' orders are over a year old (' + money(data.money.earlier.sales) + '). '}
                       They count in the totals above, not in the months.
-                    </p>
-                  )}
-                  {data.money.delivery > 0 && (
-                    <p className="stock-note">
-                      Money in includes {money(data.money.delivery)} of delivery charges. If that goes to the courier, your
-                      real profit is that much lower.
                     </p>
                   )}
                   <Link href="/stats" className="btn btn-quiet btn-block">
@@ -458,14 +453,16 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <h2 className="section-title">Backup</h2>
+            <h2 className="section-title">Export &amp; backup</h2>
             <div className="card stack">
               <p className="stock-note" style={{ margin: 0 }}>
-                Download everything (orders, expenses, yarn, materials, products) as one file. Keep a copy every month or so.
+                Download orders, customers, monthly revenue, expenses, yarn, materials and products as spreadsheets — for
+                any month or custom dates. Keep a full backup every month or so.
               </p>
-              <a className="btn btn-quiet btn-block" href="/api/export?what=backup">
-                Download full backup
-              </a>
+              <Link href="/export" className="btn btn-primary btn-block">
+                Export data
+              </Link>
+              <ExportButton what="backup" label="Download full backup" className="btn btn-quiet btn-block" />
             </div>
           </>
         )}

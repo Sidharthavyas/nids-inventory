@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import ExportButton from '@/components/ExportButton';
 import { api } from '@/lib/api';
 import { money } from '@/lib/helpers';
 import { formatDate, groupByPerson, looksLikeSamePerson } from '@/lib/customers';
@@ -107,6 +108,9 @@ export default function RegularsPage() {
             ? 'Loading…'
             : people.length + ' customers · ' + repeatCount + ' ordered more than once (' + repeatShare + '%)'}
         </p>
+      </div>
+      <div className="link-row">
+        <ExportButton what="customers" label="Export customers CSV" className="link-btn" />
       </div>
 
       {pageError && <div className="notice">{pageError}</div>}

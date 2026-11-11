@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import ExportButton from '@/components/ExportButton';
 import { money } from '@/lib/helpers';
 import { formatDate } from '@/lib/customers';
 import { monthKey, monthLabel, shiftMonth } from '@/lib/money';
@@ -56,6 +57,10 @@ export default function StatsPage() {
       <div className="page-head">
         <h1>Monthly stats</h1>
         <p>Orders, money in and costs for one month, by order date.</p>
+      </div>
+      <div className="link-row">
+        <ExportButton what="monthly" label="Export monthly revenue (all months)" className="link-btn" />
+        <a className="link-btn" href="/export">More exports</a>
       </div>
 
       <div className="month-switch">
@@ -120,9 +125,7 @@ export default function StatsPage() {
 
           <h2 className="section-title">Revenue</h2>
           <div className="card stack">
-            <Line label="Making price" value={money(m.making)} />
-            <Line label="Delivery charges" value={money(m.delivery)} />
-            <Line label="Total order value" value={money(m.sales)} strong />
+            <Line label="Total order value (what customers pay)" value={money(m.sales)} strong />
             <Line label="Received so far" value={money(m.received)} tone="received-value" />
             <Line label="Still to collect" value={money(m.toCollect)} tone={m.toCollect > 0 ? 'pending-value' : ''} />
             <p className="stock-note">
@@ -134,9 +137,13 @@ export default function StatsPage() {
 
           <h2 className="section-title">Costs</h2>
           <div className="card stack">
-            <Line label="Yarn purchases" value={money(m.byCategory.Yarn)} />
-            <Line label="Material purchases" value={money(m.byCategory.Material)} />
-            <Line label="Other expenses" value={money(m.byCategory.Other)} />
+            {Object.entries(m.byCategory)
+              .sort((a, b) => b[1] - a[1])
+              .map(([name, value]) => (
+                <Line key={name} label={name + ' purchases'} value={money(value)} />
+              ))}
+            {Object.keys(m.byCategory).length === 0 && <Line label="Purchases" value={money(0)} />}
+            <Line label="Shipping on orders" value={money(m.delivery)} />
             <Line label="Packaging on orders" value={money(m.packaging)} />
             <Line label="Total costs" value={money(m.costs)} strong />
             <Line label="Profit (revenue − costs)" value={money(m.net)} strong tone={m.net < 0 ? 'pending-value' : ''} />

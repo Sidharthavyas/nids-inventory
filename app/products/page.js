@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
+import Fab from '@/components/Fab';
+import ExportButton from '@/components/ExportButton';
 import QuickStockCreate from '@/components/QuickStockCreate';
 import YarnOptions from '@/components/YarnOptions';
 import MaterialLines, { materialRowsFrom, materialRowsCost, usedText } from '@/components/MaterialLines';
@@ -192,6 +194,11 @@ export default function ProductsPage() {
         Add product
       </button>
 
+      <div className="link-row">
+        <ExportButton what="products" label="Export products CSV" className="link-btn" />
+        <a className="link-btn" href="/export">More exports</a>
+      </div>
+
       {pageError && <div className="notice">{pageError}</div>}
 
       {loading && (
@@ -301,9 +308,7 @@ export default function ProductsPage() {
         })}
       </div>
 
-      <button className="fab" onClick={openAdd}>
-        + Product
-      </button>
+      <Fab onClick={openAdd} label="Add product" />
 
       {open && (
         <Sheet title={editing ? 'Edit product' : 'Add product'} onClose={() => setOpen(false)}>
