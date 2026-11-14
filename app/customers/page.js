@@ -8,6 +8,8 @@ import { api } from '@/lib/api';
 import { money, round2 } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
 import ExportButton from '@/components/ExportButton';
+import Lightbox from '@/components/Lightbox';
+import { shrinkImage } from '@/lib/imageResize';
 import {
   CUSTOMER_STATUSES,
   PAYMENT_MODES,
@@ -53,6 +55,16 @@ const emptyForm = {
 
 const nextStatus = { Pending: 'Completed', Completed: 'Delivered' };
 
+// Same limit as the server (lib/orderImages.js).
+const MAX_PHOTOS = 6;
+
+const photoSrc = (id) => '/api/images/' + id;
+
+// An order's saved photos as the form keeps them.
+function savedPhotos(customer) {
+  return (customer.images || []).map((img) => ({ key: String(img._id), id: String(img._id), src: photoSrc(img._id) }));
+}
+
 // Open orders by the nearest due date first; orders without a due date go last.
 function byDue(a, b) {
   const da = toISODate(a.dueDate) || '9999';
@@ -87,6 +99,16 @@ export default function CustomersPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingNote, setSavingNote] = useState('');
+
+  // Photos in the open form: saved ones ({ id, src }) and new ones not uploaded yet ({ data, src }).
+  const [photos, setPhotos] = useState([]);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef(null);
+
+  // The photo viewer: { images: [{ src }], start, title }
+  const [viewer, setViewer] = useState(null);
 
   const [importing, setImporting] = useState(false);
   const [pasted, setPasted] = useState('');
@@ -199,6 +221,8 @@ export default function CustomersPage() {
   function openAdd() {
     setEditingId(null);
     setForm({ ...emptyForm, orderDate: todayISO() });
+    setPhotos([]);
+    setRemovedPhotoIds([]);
     setFormError('');
     setOpen(true);
   }
@@ -223,6 +247,8 @@ export default function CustomersPage() {
       status: customer.status || 'Pending',
       productIds: (customer.products || []).map((p) => String(p.productId)),
     });
+    setPhotos(savedPhotos(customer));
+    setRemovedPhotoIds([]);
     setFormError('');
     setOpen(true);
   }
@@ -236,17 +262,89 @@ export default function CustomersPage() {
     });
   }
 
+  // ---------- photos ----------
+
+  async function addPhotos(fileList) {
+    const files = [...(fileList || [])];
+    if (photoInput.current) photoInput.current.value = '';
+    if (files.length === 0) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setFormError('An order can have at most ' + MAX_PHOTOS + ' photos.');
+      return;
+    }
+    setPhotoBusy(true);
+    setFormError(files.length > room ? 'Only the first ' + room + ' photo(s) were added (' + MAX_PHOTOS + ' max).' : '');
+    try {
+      const added = [];
+      for (const file of files.slice(0, room)) {
+        const shrunk = await shrinkImage(file);
+        added.push({ key: 'new-' + Date.now() + '-' + Math.random().toString(36).slice(2), src: shrunk.data, ...shrunk });
+      }
+      setPhotos((current) => [...current, ...added].slice(0, MAX_PHOTOS));
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function removePhoto(photo) {
+    setPhotos((current) => current.filter((p) => p.key !== photo.key));
+    if (photo.id) setRemovedPhotoIds((current) => [...current, photo.id]);
+  }
+
+  // After the order itself is saved: remove deleted photos, then upload new ones one by one.
+  // Returns an error message, or '' when every photo went through.
+  async function syncPhotos(orderId) {
+    for (const id of removedPhotoIds) {
+      try {
+        await api('/api/customers/' + orderId + '/images/' + id, { method: 'DELETE' });
+      } catch {
+        // Already gone is fine.
+      }
+    }
+    setRemovedPhotoIds([]);
+    const pending = photos.filter((p) => !p.id);
+    let kept = photos.filter((p) => p.id);
+    for (let i = 0; i < pending.length; i += 1) {
+      setSavingNote('Uploading photo ' + (i + 1) + ' of ' + pending.length + '…');
+      try {
+        const result = await api('/api/customers/' + orderId + '/images', {
+          method: 'POST',
+          body: JSON.stringify({ data: pending[i].data, width: pending[i].width, height: pending[i].height }),
+        });
+        const id = String(result.image._id);
+        kept = [...kept, { key: id, id, src: photoSrc(id) }];
+      } catch (error) {
+        setPhotos([...kept, ...pending.slice(i)]);
+        return error.message;
+      }
+    }
+    setPhotos(kept);
+    return '';
+  }
+
   async function save() {
     setSaving(true);
+    setSavingNote('');
     setFormError('');
     try {
+      let saved;
       if (editingId) {
-        const saved = await api('/api/customers/' + editingId, { method: 'PUT', body: JSON.stringify(form) });
-        setToast('Customer updated' + calendarNote(saved.calendar));
+        saved = await api('/api/customers/' + editingId, { method: 'PUT', body: JSON.stringify(form) });
       } else {
-        const saved = await api('/api/customers', { method: 'POST', body: JSON.stringify(form) });
-        setToast('Customer added' + calendarNote(saved.calendar));
+        saved = await api('/api/customers', { method: 'POST', body: JSON.stringify(form) });
       }
+      const photoError = await syncPhotos(saved._id);
+      if (photoError) {
+        // The order is saved; keep the form open on it so Save retries only the photos.
+        setEditingId(saved._id);
+        setFormError('Order saved, but a photo did not upload: ' + photoError + ' Tap Save to try again.');
+        load();
+        return;
+      }
+      setToast((editingId ? 'Order updated' : 'Order added') + calendarNote(saved.calendar));
       setOpen(false);
       load();
       loadCalendar();
@@ -254,6 +352,7 @@ export default function CustomersPage() {
       setFormError(error.message);
     } finally {
       setSaving(false);
+      setSavingNote('');
     }
   }
 
@@ -573,7 +672,20 @@ export default function CustomersPage() {
                 <span className={'tag ' + due.tone}>{due.label}</span>
               </div>
 
-              <p className="order-item">{c.itemName}</p>
+              <div className="order-item-row">
+                <p className="order-item">{c.itemName}</p>
+                {(c.images || []).length > 0 && !selecting && (
+                  <button
+                    type="button"
+                    className="photo-btn"
+                    onClick={() => setViewer({ images: savedPhotos(c), start: 0, title: c.name })}
+                    aria-label={'View ' + c.images.length + (c.images.length === 1 ? ' photo' : ' photos') + ' for ' + c.name}
+                  >
+                    <CameraIcon />
+                    {c.images.length > 1 && <span>{c.images.length}</span>}
+                  </button>
+                )}
+              </div>
               {(c.products || []).length > 0 && (
                 <p className="line-note made-note">
                   Made: {c.products.map((p) => p.name).join(', ')} · cost {money(madeCost(c))} ·{' '}
@@ -723,6 +835,44 @@ export default function CustomersPage() {
             <textarea id="c-item" className="input textarea" value={form.itemName} placeholder="Deer plushie, 6 inches" onChange={(e) => update('itemName', e.target.value)} />
           </div>
 
+          <div className="field">
+            <label>Photos (optional)</label>
+            <div className="photo-grid">
+              {photos.map((photo, i) => (
+                <div className="photo-thumb" key={photo.key}>
+                  <button
+                    type="button"
+                    className="photo-thumb-open"
+                    onClick={() => setViewer({ images: photos, start: i, title: form.name || 'New order' })}
+                    aria-label={'View photo ' + (i + 1)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.src} alt="" loading="lazy" />
+                  </button>
+                  <button type="button" className="photo-remove" onClick={() => removePhoto(photo)} aria-label={'Remove photo ' + (i + 1)}>
+                    ×
+                  </button>
+                  {!photo.id && <span className="photo-new">new</span>}
+                </div>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <button type="button" className="photo-add" onClick={() => photoInput.current && photoInput.current.click()} disabled={photoBusy}>
+                  {photoBusy ? '…' : <CameraIcon />}
+                  <span>{photoBusy ? 'Adding' : 'Add photo'}</span>
+                </button>
+              )}
+            </div>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => addPhotos(e.target.files)}
+            />
+            <p className="field-hint">Product or reference photos. Shown only when you tap the camera on the order card.</p>
+          </div>
+
           <div className="field-row">
             <div className="field">
               <label htmlFor="c-order-date">Order date</label>
@@ -858,8 +1008,8 @@ export default function CustomersPage() {
           </div>
 
           <div className="sheet-actions">
-            <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Save order'}
+            <button className="btn btn-primary" onClick={save} disabled={saving || photoBusy}>
+              {saving ? savingNote || 'Saving…' : editingId ? 'Save changes' : 'Save order'}
             </button>
             <button className="btn btn-quiet" onClick={() => setOpen(false)} disabled={saving}>
               Cancel
@@ -930,7 +1080,18 @@ export default function CustomersPage() {
         </Sheet>
       )}
 
+      {viewer && <Lightbox images={viewer.images} start={viewer.start} title={viewer.title} onClose={() => setViewer(null)} />}
+
       <Toast message={toast} onDone={() => setToast('')} />
     </div>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4z" />
+      <circle cx="12" cy="13.2" r="3.2" />
+    </svg>
   );
 }

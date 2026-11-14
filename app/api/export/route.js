@@ -309,7 +309,13 @@ export async function GET(request) {
         .filter((n) => !n.startsWith('system.'))
         .sort();
       const collections = {};
-      for (const n of names) collections[n] = await db.collection(n).find().toArray();
+      for (const n of names) {
+        const docs = await db.collection(n).find().toArray();
+        // Photo bytes as base64 text, not a JSON array of numbers (which is about 4x bigger).
+        collections[n] = docs.map((doc) =>
+          doc.data && doc.data._bsontype === 'Binary' ? { ...doc, data: doc.data.toString('base64') } : doc
+        );
+      }
       const body = JSON.stringify({ app: 'nids-inventory', exportedAt: new Date().toISOString(), collections }, null, 1);
       return download(body, 'nids-backup-' + day + '.json', 'application/json; charset=utf-8');
     }

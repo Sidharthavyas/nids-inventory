@@ -125,6 +125,10 @@ Profit on the dashboard, Monthly stats and exports = money in − expenses − s
 
 Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe. Add a `Status` column (Delivered, Completed, Cancelled) to bring in old orders that are already done; with `Advance Paid` equal to the price they count as fully paid on the dashboard. A delivered order without a `Delivery date` uses its order date, or stays blank.
 
+## Order photos
+
+In the order form, **Add photo** takes up to 6 photos (camera or gallery). They are shrunk on the phone to at most 1600 px (usually 100–300 KB) and stored in MongoDB in the `orderimages` collection, separate from the order list so it stays fast. A card with photos shows only a small camera button; tapping it opens the photos full screen (swipe or arrows for the next one). Deleting an order deletes its photos. The JSON backup includes them as base64.
+
 ## Order dates and payment
 
 - **Order date**: when the order was placed.

@@ -1,5 +1,6 @@
 import connectDB from '@/lib/mongodb';
 import Customer from '@/models/Customer';
+import OrderImage from '@/models/OrderImage';
 import { fail, serverError, text, toNumber, round2, money } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
 import { CUSTOMER_STATUSES, orderTotal, amountReceived, indiaTodayISO, dateFromISO } from '@/lib/customers';
@@ -110,6 +111,7 @@ export async function DELETE(request, { params }) {
     await connectDB();
     const customer = await Customer.findByIdAndDelete(id).lean();
     if (!customer) return fail('That customer no longer exists.', 404);
+    await OrderImage.deleteMany({ customerId: customer._id });
     // Best effort; if this fails, "Sync now" removes the leftover event.
     const calendar = await removeDeletedOrderEvent(customer);
     return Response.json({ ok: true, calendar });

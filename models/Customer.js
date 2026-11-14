@@ -59,6 +59,11 @@ const CustomerSchema = new mongoose.Schema(
       enum: ['Pending', 'Completed', 'Delivered', 'Cancelled'],
       default: 'Pending',
     },
+    // Photos of this order, oldest first. The bytes live in OrderImage; see /api/images/:id.
+    images: {
+      type: [{ _id: { type: mongoose.Schema.Types.ObjectId, required: true }, width: Number, height: Number }],
+      default: [],
+    },
     // Made pieces (from Products) that this order used. Their cost gives the order's margin.
     products: { type: [LinkedProductSchema], default: [] },
     // Id of the live Google Calendar event for this order, or null when there is none.
