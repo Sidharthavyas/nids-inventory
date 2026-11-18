@@ -1,17 +1,23 @@
-import { Fraunces, Karla } from 'next/font/google';
+import localFont from 'next/font/local';
 import Shell from '@/components/Shell';
 import './globals.css';
 
-const display = Fraunces({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+// Fraunces and Karla (Google Fonts, SIL Open Font License), kept in app/fonts so the build
+// never has to download them. Each file is a variable font covering weights 400–600.
+const display = localFont({
+  src: './fonts/Fraunces-latin.woff2',
+  weight: '400 600',
+  display: 'swap',
   variable: '--font-display',
+  fallback: ['Georgia', 'serif'],
 });
 
-const body = Karla({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: './fonts/Karla-latin.woff2',
+  weight: '400 600',
+  display: 'swap',
   variable: '--font-body',
+  fallback: ['system-ui', 'sans-serif'],
 });
 
 export const metadata = {
