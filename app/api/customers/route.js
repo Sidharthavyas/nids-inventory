@@ -14,7 +14,7 @@ export const maxDuration = 30;
 export async function GET() {
   try {
     await connectDB();
-    const customers = await Customer.find().sort({ dueDate: 1, createdAt: -1 }).lean();
+    const customers = await Customer.find().sort({ orderDate: -1, createdAt: -1 }).lean();
     return Response.json(customers);
   } catch (error) {
     return serverError(error, 'Could not load customers. Check your database connection and try again.');

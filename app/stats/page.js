@@ -145,6 +145,7 @@ export default function StatsPage() {
             {Object.keys(m.byCategory).length === 0 && <Line label="Purchases" value={money(0)} />}
             <Line label="Shipping on orders" value={money(m.delivery)} />
             <Line label="Packaging on orders" value={money(m.packaging)} />
+            {m.crocheters > 0 && <Line label="Paid to crocheters" value={money(m.crocheters)} />}
             <Line label="Total costs" value={money(m.costs)} strong />
             <Line label="Profit (revenue − costs)" value={money(m.net)} strong tone={m.net < 0 ? 'pending-value' : ''} />
             {m.productCost > 0 && (

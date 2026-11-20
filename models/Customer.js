@@ -59,6 +59,12 @@ const CustomerSchema = new mongoose.Schema(
       enum: ['Pending', 'Completed', 'Delivered', 'Cancelled'],
       default: 'Pending',
     },
+    // Who made it, when another crocheter made it for us. All optional.
+    crocheter: { type: String, trim: true, default: '' },
+    crocheterPhone: { type: String, trim: true, default: '' },
+    crocheterAddress: { type: String, trim: true, default: '' },
+    // What we pay them for this order. Counts as a cost, like shipping and packaging.
+    crocheterPay: { type: Number, min: 0, default: 0 },
     // Photos of this order, oldest first. The bytes live in OrderImage; see /api/images/:id.
     images: {
       type: [{ _id: { type: mongoose.Schema.Types.ObjectId, required: true }, width: Number, height: Number }],

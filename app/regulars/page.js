@@ -21,7 +21,7 @@ export default function RegularsPage() {
   const [pageError, setPageError] = useState('');
   const [toast, setToast] = useState('');
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState('spent');
+  const [sort, setSort] = useState('recent');
   const [onlyRepeat, setOnlyRepeat] = useState(false);
   const [openKey, setOpenKey] = useState(null);
 

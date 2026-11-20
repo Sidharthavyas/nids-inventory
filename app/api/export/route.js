@@ -85,7 +85,7 @@ function monthlyRows(orders, expenses, range) {
   const rows = new Map();
   for (let key = first; key <= last; key = shiftMonth(key, 1)) {
     rows.set(key, {
-      key, orders: 0, cancelled: 0, revenue: 0, received: 0, toCollect: 0, shipping: 0, packaging: 0, expenses: 0,
+      key, orders: 0, cancelled: 0, revenue: 0, received: 0, toCollect: 0, shipping: 0, packaging: 0, crocheters: 0, expenses: 0,
       byCategory: {},
     });
     if (rows.size > 600) break;
@@ -103,6 +103,7 @@ function monthlyRows(orders, expenses, range) {
     row.toCollect += balance(o);
     row.shipping += Number(o.deliveryCharge || 0);
     row.packaging += Number(o.packaging || 0);
+    row.crocheters += Number(o.crocheterPay || 0);
   }
   for (const e of expenses) {
     const row = rows.get(monthKey(e.purchasedAt));
@@ -131,7 +132,7 @@ export async function GET(request) {
     await connectDB();
 
     if (what === 'orders') {
-      const orders = await Customer.find(byOrderDate).sort({ orderNumber: 1, createdAt: 1 }).lean();
+      const orders = await Customer.find(byOrderDate).sort({ orderDate: -1, createdAt: -1 }).lean();
       const rows = orders.map((c) => [
         orderRef(c),
         toISODate(c.orderDate),
@@ -146,6 +147,10 @@ export async function GET(request) {
         paymentModeOf(c),
         c.deliveryCharge || 0,
         c.packaging || 0,
+        c.crocheter || '',
+        c.crocheterPhone || '',
+        c.crocheterAddress || '',
+        c.crocheterPay || 0,
         orderNet(c),
         toISODate(c.dueDate),
         toISODate(c.deliveryDate),
@@ -155,7 +160,8 @@ export async function GET(request) {
       ]);
       const header = [
         'Order', 'Order date', 'Name', 'Phone', 'Address', 'Item', 'Status', 'Price (customer pays)', 'Paid',
-        'Balance', 'Payment mode', 'Shipping cost', 'Packaging cost', 'Net after shipping + packaging', 'Due date',
+        'Balance', 'Payment mode', 'Shipping cost', 'Packaging cost', 'Made by (crocheter)', 'Crocheter phone',
+        'Crocheter address', 'Paid to crocheter', 'You keep (after shipping, packaging, crocheter)', 'Due date',
         'Delivery date', 'Made pieces', 'Made cost', 'Margin',
       ];
       return download(csv(header, rows), name('orders'), type);
@@ -190,37 +196,39 @@ export async function GET(request) {
 
     if (what === 'monthly') {
       const [orders, expenses] = await Promise.all([
-        Customer.find(byOrderDate).select('orderDate status price advancePaid deliveryCharge packaging').lean(),
+        Customer.find(byOrderDate).select('orderDate status price advancePaid deliveryCharge packaging crocheterPay').lean(),
         Expense.find(byPurchase).select('purchasedAt amount category').lean(),
       ]);
       const months = monthlyRows(orders, expenses, range);
       const categories = [...new Set(months.flatMap((m) => Object.keys(m.byCategory)))].sort();
       const header = [
         'Month', 'Orders', 'Cancelled', 'Revenue', 'Received', 'Still to collect', 'Shipping cost', 'Packaging cost',
-        'Expenses', ...categories.map((c) => 'Expenses: ' + c), 'Total costs', 'Profit',
+        'Paid to crocheters', 'Expenses', ...categories.map((c) => 'Expenses: ' + c), 'Total costs', 'Profit',
       ];
-      const total = { orders: 0, cancelled: 0, revenue: 0, received: 0, toCollect: 0, shipping: 0, packaging: 0, expenses: 0, byCategory: {} };
+      const total = { orders: 0, cancelled: 0, revenue: 0, received: 0, toCollect: 0, shipping: 0, packaging: 0, crocheters: 0, expenses: 0, byCategory: {} };
       const rows = months.map((m) => {
-        for (const k of ['orders', 'cancelled', 'revenue', 'received', 'toCollect', 'shipping', 'packaging', 'expenses']) total[k] += m[k];
+        for (const k of ['orders', 'cancelled', 'revenue', 'received', 'toCollect', 'shipping', 'packaging', 'crocheters', 'expenses']) total[k] += m[k];
         for (const c of categories) total.byCategory[c] = (total.byCategory[c] || 0) + (m.byCategory[c] || 0);
-        const costs = m.shipping + m.packaging + m.expenses;
+        const costs = m.shipping + m.packaging + m.crocheters + m.expenses;
         return [
           monthLabel(m.key), m.orders, m.cancelled, round2(m.revenue), round2(m.received), round2(m.toCollect),
-          round2(m.shipping), round2(m.packaging), round2(m.expenses), ...categories.map((c) => round2(m.byCategory[c] || 0)),
+          round2(m.shipping), round2(m.packaging), round2(m.crocheters), round2(m.expenses), ...categories.map((c) => round2(m.byCategory[c] || 0)),
           round2(costs), round2(m.revenue - costs),
         ];
       });
-      const totalCosts = total.shipping + total.packaging + total.expenses;
+      const totalCosts = total.shipping + total.packaging + total.crocheters + total.expenses;
+      // Newest month first, with the total at the bottom.
+      rows.reverse();
       rows.push([
         'TOTAL', total.orders, total.cancelled, round2(total.revenue), round2(total.received), round2(total.toCollect),
-        round2(total.shipping), round2(total.packaging), round2(total.expenses),
+        round2(total.shipping), round2(total.packaging), round2(total.crocheters), round2(total.expenses),
         ...categories.map((c) => round2(total.byCategory[c] || 0)), round2(totalCosts), round2(total.revenue - totalCosts),
       ]);
       return download(csv(header, rows), name('monthly-revenue'), type);
     }
 
     if (what === 'expenses') {
-      const expenses = await Expense.find(byPurchase).sort({ purchasedAt: 1 }).lean();
+      const expenses = await Expense.find(byPurchase).sort({ purchasedAt: -1, createdAt: -1 }).lean();
       const rows = expenses.map((e) => [
         toISODate(e.purchasedAt),
         e.category,
@@ -241,7 +249,7 @@ export async function GET(request) {
 
     if (what === 'expense-items') {
       // One row per thing bought. Purchases saved as one amount appear as a single row.
-      const expenses = await Expense.find(byPurchase).sort({ purchasedAt: 1 }).lean();
+      const expenses = await Expense.find(byPurchase).sort({ purchasedAt: -1, createdAt: -1 }).lean();
       const rows = [];
       for (const e of expenses) {
         const date = toISODate(e.purchasedAt);
@@ -286,7 +294,7 @@ export async function GET(request) {
     }
 
     if (what === 'products') {
-      const products = await Product.find(byCreated).sort({ createdAt: 1 }).lean();
+      const products = await Product.find(byCreated).sort({ createdAt: -1 }).lean();
       const rows = products.map((p) => [
         toISODate(p.createdAt),
         p.name,

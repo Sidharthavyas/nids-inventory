@@ -2288,3 +2288,20 @@ input[type='month'].input {
     transition: none;
   }
 }
+
+/* ---------- made by (crocheter) + sort toggle ---------- */
+
+.made-by {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.made-by strong {
+  color: var(--pink-deep);
+  font-weight: 600;
+}
+
+.sort-toggle {
+  max-width: 320px;
+}

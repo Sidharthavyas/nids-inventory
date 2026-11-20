@@ -27,7 +27,7 @@ function MonthRows({ months, showAll }) {
         <div className="bar-fill" style={{ width: (m.sales / top) * 100 + '%' }} />
       </div>
       <p className="stock-note">
-        {m.orders} {m.orders === 1 ? 'order' : 'orders'} · spent {money(m.expenses + m.packaging + (m.delivery || 0))} ·{' '}
+        {m.orders} {m.orders === 1 ? 'order' : 'orders'} · spent {money(m.expenses + m.packaging + (m.delivery || 0) + (m.crocheters || 0))} ·{' '}
         <span className={m.net < 0 ? 'late-note' : ''}>net {money(m.net)}</span>
       </p>
     </div>
@@ -319,8 +319,10 @@ export default function DashboardPage() {
                   </div>
                   <div className="tile">
                     <p className="tile-label">Money out</p>
-                    <p className="tile-value">{money(data.money.expenses + data.money.packaging + data.money.delivery)}</p>
-                    <p className="tile-note">expenses + shipping + packaging</p>
+                    <p className="tile-value">
+                      {money(data.money.expenses + data.money.packaging + data.money.delivery + (data.money.crocheters || 0))}
+                    </p>
+                    <p className="tile-note">expenses, shipping, packaging{data.money.crocheters > 0 ? ', crocheters' : ''}</p>
                   </div>
                   <div className="tile">
                     <p className="tile-label">Profit</p>

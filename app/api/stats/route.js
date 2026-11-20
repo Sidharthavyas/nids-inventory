@@ -21,7 +21,7 @@ export async function GET(request) {
     await connectDB();
     const [customers, expenses] = await Promise.all([
       Customer.find({ orderDate: { $gte: start, $lt: end } })
-        .select('orderNumber orderDate name itemName status price deliveryCharge advancePaid packaging products')
+        .select('orderNumber orderDate name itemName status price deliveryCharge advancePaid packaging crocheter crocheterPay products')
         .lean(),
       Expense.find({ purchasedAt: { $gte: start, $lt: end } }).select('category amount purchasedAt').lean(),
     ]);

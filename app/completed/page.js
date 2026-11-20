@@ -26,10 +26,10 @@ const PER_PAGE = 12;
 // Orders still needing something come first (payment, then shipping), finished ones last.
 const STAGE_ORDER = { shipped: 0, ready: 1, finished: 2 };
 
-function byStage(a, b) {
-  const diff = STAGE_ORDER[completedStage(a)] - STAGE_ORDER[completedStage(b)];
-  if (diff !== 0) return diff;
-  return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+// Newest first: delivered/finished orders by delivery date, others by order date.
+function byNewest(a, b) {
+  const stamp = (c) => new Date(c.deliveryDate || c.orderDate || c.createdAt || 0).getTime() || 0;
+  return stamp(b) - stamp(a) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
 }
 
 export default function CompletedPage() {
@@ -185,7 +185,7 @@ export default function CompletedPage() {
       if (!query) return true;
       return [c.name, c.itemName, c.phone].some((v) => String(v || '').toLowerCase().includes(query));
     })
-    .sort(byStage);
+    .sort(byNewest);
 
   const paged = paginate(shown, page, PER_PAGE);
   const allShownSelected = shown.length > 0 && shown.every((c) => selected.has(c._id));
@@ -477,7 +477,7 @@ function OrderCard({ customer: c, busy, onShip, onPay, selecting, selected, onTo
           <span>{money(orderTotal(c))}</span>
         </div>
         <div className="used-row">
-          <span>Shipping + packaging</span>
+          <span>{c.crocheter ? 'Shipping, packaging, crocheter' : 'Shipping + packaging'}</span>
           <span>−{money(orderCosts(c))}</span>
         </div>
         <div className="used-row">

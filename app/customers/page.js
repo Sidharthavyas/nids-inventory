@@ -29,6 +29,9 @@ import {
   madeCost,
   orderMargin,
   dueInfo,
+  newestFirst,
+  knownCrocheters,
+  crocheterPay,
   formatDate,
   rowsFromSheet,
   toISODate,
@@ -45,6 +48,10 @@ const emptyForm = {
   advancePaid: '0',
   deliveryCharge: '0',
   packaging: '0',
+  crocheter: '',
+  crocheterPhone: '',
+  crocheterAddress: '',
+  crocheterPay: '',
   paymentMode: 'PREPAID',
   dueDate: '',
   completionDate: '',
@@ -93,6 +100,8 @@ export default function CustomersPage() {
 
   const [filter, setFilter] = useState('open');
   const [search, setSearch] = useState('');
+  // Newest orders first by default; 'due' puts the nearest finish-by date first.
+  const [sortBy, setSortBy] = useState('newest');
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -240,6 +249,10 @@ export default function CustomersPage() {
       advancePaid: String(Math.min(Number(customer.advancePaid ?? 0), Number(customer.price ?? 0))),
       deliveryCharge: String(customer.deliveryCharge ?? 0),
       packaging: String(customer.packaging ?? 0),
+      crocheter: customer.crocheter || '',
+      crocheterPhone: customer.crocheterPhone || '',
+      crocheterAddress: customer.crocheterAddress || '',
+      crocheterPay: customer.crocheterPay ? String(customer.crocheterPay) : '',
       paymentMode: paymentModeOf(customer),
       dueDate: toISODate(customer.dueDate),
       completionDate: toISODate(customer.completionDate),
@@ -256,6 +269,13 @@ export default function CustomersPage() {
   function update(field, value) {
     setForm((current) => {
       const next = { ...current, [field]: value };
+      if (field === 'crocheter') {
+        const known = crocheters.find((k) => k.name.toLowerCase() === String(value).trim().toLowerCase());
+        if (known) {
+          if (!next.crocheterPhone) next.crocheterPhone = known.phone;
+          if (!next.crocheterAddress) next.crocheterAddress = known.address;
+        }
+      }
       // Marking delivered in the form fills in today's date; it can still be changed.
       if (field === 'status' && value === 'Delivered' && !next.deliveryDate) next.deliveryDate = todayISO();
       return next;
@@ -467,6 +487,8 @@ export default function CustomersPage() {
   // ---------- linking made pieces ----------
 
   // Which order each product is already linked to (other than the one being edited).
+  const crocheters = useMemo(() => knownCrocheters(customers), [customers]);
+
   const linkedTo = useMemo(() => {
     const map = new Map();
     for (const c of customers) {
@@ -504,16 +526,22 @@ export default function CustomersPage() {
       if (filter === 'delivered' && c.status !== 'Delivered') return false;
       if (filter === 'cancelled' && c.status !== 'Cancelled') return false;
       if (!query) return true;
-      return [c.name, c.itemName, c.phone, c.address].some((v) => String(v || '').toLowerCase().includes(query));
+      return [c.name, c.itemName, c.phone, c.address, c.crocheter].some((v) => String(v || '').toLowerCase().includes(query));
     })
-    .sort((a, b) => (filter === 'delivered' || filter === 'cancelled' ? -byDue(a, b) : byDue(a, b)));
+    .sort((a, b) => (sortBy === 'due' ? byDue(a, b) || newestFirst(a, b) : newestFirst(a, b)));
   const allShownSelected = shown.length > 0 && shown.every((c) => selected.has(c._id));
 
   const formWarnings = completionWarnings(
     { ...form, dueDate: form.dueDate || null, completionDate: form.completionDate || null },
     today
   );
-  const formMoney = { price: form.price, advancePaid: form.advancePaid, deliveryCharge: form.deliveryCharge, packaging: form.packaging };
+  const formMoney = {
+    price: form.price,
+    advancePaid: form.advancePaid,
+    deliveryCharge: form.deliveryCharge,
+    packaging: form.packaging,
+    crocheterPay: form.crocheter.trim() ? form.crocheterPay : 0,
+  };
   const formTotal = orderTotal(formMoney);
   const formBalance = balance(formMoney);
   const formAdvance = suggestedAdvance(formMoney);
@@ -600,7 +628,7 @@ export default function CustomersPage() {
             className="input search"
             type="search"
             value={search}
-            placeholder="Search name, item, phone or address"
+            placeholder="Search name, item, phone or crocheter"
             aria-label="Search customers"
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -622,6 +650,15 @@ export default function CustomersPage() {
                 {label} <span>{count}</span>
               </button>
             ))}
+          </div>
+
+          <div className="segmented small sort-toggle" role="tablist" aria-label="Sort orders">
+            <button type="button" role="tab" aria-selected={sortBy === 'newest'} className={sortBy === 'newest' ? 'on' : ''} onClick={() => setSortBy('newest')}>
+              Newest first
+            </button>
+            <button type="button" role="tab" aria-selected={sortBy === 'due'} className={sortBy === 'due' ? 'on' : ''} onClick={() => setSortBy('due')}>
+              Due soonest
+            </button>
           </div>
 
           {shown.length === 0 && (
@@ -686,6 +723,12 @@ export default function CustomersPage() {
                   </button>
                 )}
               </div>
+              {c.crocheter && (
+                <p className="made-by">
+                  Made by <strong>{c.crocheter}</strong>
+                  {crocheterPay(c) > 0 && <> · paid {money(crocheterPay(c))}</>}
+                </p>
+              )}
               {(c.products || []).length > 0 && (
                 <p className="line-note made-note">
                   Made: {c.products.map((p) => p.name).join(', ')} · cost {money(madeCost(c))} ·{' '}
@@ -926,6 +969,42 @@ export default function CustomersPage() {
             )}
           </div>
 
+          <h3 className="subhead">Made by (optional)</h3>
+          <datalist id="crocheter-names">
+            {crocheters.map((k) => (
+              <option key={k.name} value={k.name} />
+            ))}
+          </datalist>
+          <div className="field">
+            <label htmlFor="c-crocheter">Crocheter</label>
+            <input
+              id="c-crocheter"
+              className="input"
+              list="crocheter-names"
+              value={form.crocheter}
+              placeholder="Leave blank if you made it"
+              onChange={(e) => update('crocheter', e.target.value)}
+            />
+          </div>
+          {form.crocheter.trim() && (
+            <>
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor="c-crocheter-phone">Crocheter phone</label>
+                  <input id="c-crocheter-phone" className="input" type="tel" inputMode="tel" value={form.crocheterPhone} onChange={(e) => update('crocheterPhone', e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="c-crocheter-pay">You pay them (₹)</label>
+                  <input id="c-crocheter-pay" className="input" type="number" inputMode="decimal" min="0" value={form.crocheterPay} placeholder="0" onChange={(e) => update('crocheterPay', e.target.value)} />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="c-crocheter-address">Crocheter address</label>
+                <textarea id="c-crocheter-address" className="input textarea" value={form.crocheterAddress} placeholder="Where to send yarn or pick up" onChange={(e) => update('crocheterAddress', e.target.value)} />
+              </div>
+            </>
+          )}
+
           <h3 className="subhead">Payment</h3>
           <div className="field-row">
             <div className="field">
@@ -968,6 +1047,7 @@ export default function CustomersPage() {
             Customer pays <strong>{money(formTotal)}</strong> · <strong>{money(formBalance)}</strong>{' '}
             {form.paymentMode === 'COD' ? 'to collect on delivery' : 'still to collect'} · you keep{' '}
             <strong>{money(orderNet(formMoney))}</strong> after shipping + packaging
+            {Number(form.crocheterPay || 0) > 0 && ' + crocheter'}
             {formTotal > 0 && Number(form.advancePaid || 0) !== formAdvance && (
               <>
                 {' · '}
