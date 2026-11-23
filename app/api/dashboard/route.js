@@ -148,6 +148,28 @@ export async function GET() {
           createdAt: p.createdAt,
         })),
       },
+      // Pending orders whose dates need a look today: overdue, due today/tomorrow, aim-to-finish today.
+      attention: (() => {
+        const rows = [];
+        for (const c of customers) {
+          if (c.status !== 'Pending') continue;
+          const item = String(c.itemName || '').split('\n')[0];
+          const due = toISODate(c.dueDate);
+          const aim = toISODate(c.completionDate);
+          if (due) {
+            const days = daysBetween(today, due);
+            if (days < 0) rows.push({ id: String(c._id), name: c.name, item, tone: 'late', label: 'Overdue ' + -days + (days === -1 ? ' day' : ' days'), days });
+            else if (days === 0) rows.push({ id: String(c._id), name: c.name, item, tone: 'soon', label: 'Due today', days });
+            else if (days === 1) rows.push({ id: String(c._id), name: c.name, item, tone: 'soon', label: 'Due tomorrow', days });
+          }
+          if (aim && (!due || daysBetween(today, due) > 1)) {
+            const days = daysBetween(today, aim);
+            if (days === 0) rows.push({ id: String(c._id), name: c.name, item, tone: 'plain', label: 'Aim to finish today', days });
+            else if (days === 1) rows.push({ id: String(c._id), name: c.name, item, tone: 'plain', label: 'Aim to finish tomorrow', days });
+          }
+        }
+        return rows.sort((a, b) => a.days - b.days).slice(0, 8);
+      })(),
       customers: {
         open: openCustomers.length,
         toCollect: round2(openCustomers.reduce((sum, c) => sum + balance(c), 0)),

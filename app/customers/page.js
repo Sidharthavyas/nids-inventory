@@ -5,6 +5,7 @@ import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import Fab, { PlusIcon } from '@/components/Fab';
 import { api } from '@/lib/api';
+import { ordersChanged } from '@/lib/reminders';
 import { money, round2 } from '@/lib/helpers';
 import { validateCustomer } from '@/lib/validation';
 import ExportButton from '@/components/ExportButton';
@@ -362,11 +363,13 @@ export default function CustomersPage() {
         setEditingId(saved._id);
         setFormError('Order saved, but a photo did not upload: ' + photoError + ' Tap Save to try again.');
         load();
+        ordersChanged();
         return;
       }
       setToast((editingId ? 'Order updated' : 'Order added') + calendarNote(saved.calendar));
       setOpen(false);
       load();
+      ordersChanged();
       loadCalendar();
     } catch (error) {
       setFormError(error.message);
@@ -382,6 +385,7 @@ export default function CustomersPage() {
       const saved = await api('/api/customers/' + customer._id, { method: 'PATCH', body: JSON.stringify({ status }) });
       setToast(customer.name + ' marked ' + status.toLowerCase() + calendarNote(saved.calendar));
       load();
+      ordersChanged();
       loadCalendar();
     } catch (error) {
       setPageError(error.message);
@@ -394,6 +398,7 @@ export default function CustomersPage() {
       await api('/api/customers/' + customer._id, { method: 'DELETE' });
       setToast('Customer deleted');
       load();
+      ordersChanged();
       loadCalendar();
     } catch (error) {
       setPageError(error.message);
@@ -436,6 +441,7 @@ export default function CustomersPage() {
       setToast(result.updated + (result.updated === 1 ? ' order' : ' orders') + ' marked ' + status.toLowerCase() + calendarNote(result.calendar));
       stopSelecting();
       load();
+      ordersChanged();
       loadCalendar();
     } catch (error) {
       setPageError(error.message);
@@ -476,6 +482,7 @@ export default function CustomersPage() {
       setImporting(false);
       setToast(result.imported + (result.imported === 1 ? ' order imported' : ' orders imported') + calendarNote(result.calendar));
       load();
+      ordersChanged();
       loadCalendar();
     } catch (error) {
       setImportError(error.message);

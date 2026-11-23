@@ -125,6 +125,12 @@ Profit on the dashboard, Monthly stats and exports = money in − expenses − s
 
 Paste from sheet: select rows in Excel or Google Sheets (header row included is best), copy, and paste into the box. Columns are matched by heading. Dates like `17/08/2026`, `12 Aug` and `5 September 2026` are understood (day first); "no due date" is left blank. Rows already saved (same name, item and price) are skipped, so pasting the same sheet twice is safe. Add a `Status` column (Delivered, Completed, Cancelled) to bring in old orders that are already done; with `Advance Paid` equal to the price they count as fully paid on the dashboard. A delivered order without a `Delivery date` uses its order date, or stays blank.
 
+## Reminders
+
+In the Android app, every **Pending** order with a due date or an aim-to-finish date gets a notification on the phone, on the day and (by default) one day before, at 9:00 AM. They ring even when the app is closed and come back after a restart. Tapping one opens the order. Time, days ahead and on/off are on the **Reminders** page (saved on each phone separately). Reminders are rebuilt whenever the app opens or an order changes; Completed, Delivered and Cancelled orders get none.
+
+In a browser nothing can ring while the page is closed, so the website shows the same list on the Reminders page, and the dashboard has a **Needs attention** box (overdue, due today/tomorrow, aim to finish today/tomorrow).
+
 ## Crocheters (Made by)
 
 When another crocheter makes an order, fill in **Made by** in the order form: name, phone, address and what you pay them. All optional. Pick a name you've used before and the phone and address fill in by themselves. The pay counts as a cost like shipping and packaging, so "You keep", profit, Monthly stats and the monthly export subtract it. Search on the Customers page finds orders by crocheter, and the orders export lists who made each one.
@@ -237,7 +243,8 @@ Rebuild the APK (needs JDK 21 and the Android SDK):
 cd mobile
 npm install
 npm run android:init                     # first time only: creates android/ with icons (not kept in git)
+node android-extras.mjs                  # notification icon + build output outside OneDrive
 npx cap sync android
-cd android && ./gradlew assembleDebug   # → android/app/build/outputs/apk/debug/app-debug.apk
+cd android && ./gradlew assembleDebug   # → ~/nids-android-build/app/outputs/apk/debug/app-debug.apk
 ```
 

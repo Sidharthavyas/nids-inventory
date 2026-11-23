@@ -13,6 +13,7 @@ const links = [
   { href: '/completed', label: 'Completed' },
   { href: '/expenses', label: 'Expenses' },
   { href: '/stats', label: 'Monthly' },
+  { href: '/reminders', label: 'Reminders' },
   { href: '/export', label: 'Export' },
 ];
 
@@ -75,6 +76,15 @@ function Icon({ name }) {
       <svg {...common}>
         <path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4" />
         <path d="M8.5 17v-2.5M12 17v-4M15.5 17v-1.5" />
+      </svg>
+    );
+  }
+
+  if (name === 'Reminders') {
+    return (
+      <svg {...common}>
+        <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z" />
+        <path d="M10 20.5a2 2 0 0 0 4 0M3.5 7.5 6 5M20.5 7.5 18 5" />
       </svg>
     );
   }

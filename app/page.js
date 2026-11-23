@@ -111,6 +111,24 @@ export default function DashboardPage() {
 
         {!loading && data && (
           <>
+            {data.attention && data.attention.length > 0 && (
+              <section className="attention" aria-label="Needs attention">
+                <div className="attention-head">
+                  <h2>Needs attention</h2>
+                  <Link href="/reminders" className="link-btn">Reminders</Link>
+                </div>
+                {data.attention.map((a) => (
+                  <Link key={a.id + a.label} href={'/customers?order=' + a.id} className="attention-row">
+                    <span className="attention-text">
+                      <strong>{a.name}</strong>
+                      <small>{a.item}</small>
+                    </span>
+                    <span className={'tag ' + a.tone}>{a.label}</span>
+                  </Link>
+                ))}
+              </section>
+            )}
+
             <section className="hero">
               <p className="hero-label">Yarn left in stock</p>
               <p className="hero-figure">

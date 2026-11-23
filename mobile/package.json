@@ -4,16 +4,17 @@
   "private": true,
   "description": "Android app shell for Nids Inventory (opens the live site inside a Capacitor WebView).",
   "scripts": {
-    "android:init": "cap add android && npm run icons",
+    "android:init": "cap add android && npm run icons && node android-extras.mjs",
     "icons": "node make-icon.mjs && capacitor-assets generate --android",
     "sync": "cap sync android",
-    "apk": "cap sync android && cd android && gradlew assembleDebug"
+    "apk": "node android-extras.mjs && cap sync android && cd android && gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.0",
     "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {

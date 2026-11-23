@@ -6,6 +6,7 @@ import Sheet from '@/components/Sheet';
 import Toast from '@/components/Toast';
 import Pager, { paginate } from '@/components/Pager';
 import { api } from '@/lib/api';
+import { ordersChanged } from '@/lib/reminders';
 import { money } from '@/lib/helpers';
 import {
   COMPLETED_STAGES,
@@ -106,6 +107,7 @@ export default function CompletedPage() {
       setToast(left <= 0 ? paying.name + ' is fully paid' : money(body.addPayment) + ' recorded for ' + paying.name);
       setPaying(null);
       load();
+      ordersChanged();
     } catch (error) {
       setPayError(error.message);
     } finally {
@@ -165,6 +167,7 @@ export default function CompletedPage() {
       setToast(result.updated + (result.updated === 1 ? ' order' : ' orders') + (action === 'ship' ? ' marked shipped' : ' marked fully paid'));
       stopSelecting();
       load();
+      ordersChanged();
     } catch (error) {
       setPageError(error.message);
     } finally {
