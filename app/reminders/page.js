@@ -8,7 +8,8 @@ import { formatDate } from '@/lib/customers';
 import {
   loadSettings,
   saveSettings,
-  notificationsPlugin,
+  canNotify,
+  openExactAlarmSetting,
   scheduleReminders,
   testReminder,
   upcomingReminders,
@@ -35,7 +36,7 @@ export default function RemindersPage() {
 
   useEffect(() => {
     setSettings(loadSettings());
-    setNative(!!notificationsPlugin());
+    setNative(canNotify());
   }, []);
 
   const load = useCallback(async () => {
@@ -78,8 +79,7 @@ export default function RemindersPage() {
   }
 
   async function exactAlarms() {
-    const plugin = notificationsPlugin();
-    if (plugin && plugin.changeExactNotificationSetting) await plugin.changeExactNotificationSetting().catch(() => {});
+    await openExactAlarmSetting().catch((error) => setPageError(error.message));
   }
 
   if (!settings) return null;

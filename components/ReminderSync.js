@@ -1,40 +1,39 @@
 'use client';
 
 import { useEffect } from 'react';
-import { notificationsPlugin, refreshReminders } from '@/lib/reminders';
+import { canNotify, listenForTaps, refreshReminders } from '@/lib/reminders';
 
 // Runs only inside the Android app: keeps the phone's scheduled reminders in step with the
-// orders, and opens the order when a reminder is tapped. Renders nothing.
+// orders, and opens the order when a reminder is tapped. Renders nothing, and never lets a
+// reminder problem break the page.
 export default function ReminderSync() {
   useEffect(() => {
-    const plugin = notificationsPlugin();
-    if (!plugin) return undefined;
+    if (!canNotify()) return undefined;
 
     let timer = null;
+    let stopTaps = null;
+    let gone = false;
     const refresh = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => refreshReminders().catch(() => {}), 800);
+      timer = setTimeout(() => {
+        refreshReminders({ ask: true }).catch((error) => console.error('Reminders', error));
+      }, 800);
     };
     const onVisible = () => document.visibilityState === 'visible' && refresh();
 
     refresh();
     window.addEventListener('nids:orders-changed', refresh);
     document.addEventListener('visibilitychange', onVisible);
-
-    let tapHandle = null;
-    plugin
-      .addListener('localNotificationActionPerformed', (action) => {
-        const id = action && action.notification && action.notification.extra && action.notification.extra.orderId;
-        if (id) window.location.assign('/customers?order=' + encodeURIComponent(id));
-      })
-      .then((handle) => (tapHandle = handle))
-      .catch(() => {});
+    listenForTaps((orderId) => window.location.assign('/customers?order=' + encodeURIComponent(orderId)))
+      .then((stop) => (gone ? stop() : (stopTaps = stop)))
+      .catch((error) => console.error('Reminder taps', error));
 
     return () => {
+      gone = true;
       clearTimeout(timer);
       window.removeEventListener('nids:orders-changed', refresh);
       document.removeEventListener('visibilitychange', onVisible);
-      if (tapHandle) tapHandle.remove();
+      if (stopTaps) stopTaps();
     };
   }, []);
 

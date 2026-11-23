@@ -9,6 +9,7 @@
     "migrate:orders": "node scripts/migrate-orders.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.0",
     "mongoose": "^8.5.1",
     "next": "14.2.5",
     "react": "^18.3.1",
