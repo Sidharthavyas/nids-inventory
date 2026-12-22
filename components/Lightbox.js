@@ -1,18 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { downloadPhotos } from '@/lib/download';
 
 // Full-screen photo viewer. Tap outside the photo or × to close; arrows, keys or a swipe
-// move between photos.
+// move between photos. Download saves the photo on screen, All saves every photo of the order.
 export default function Lightbox({ images, start = 0, title, onClose }) {
   const [index, setIndex] = useState(start);
   const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState('');
+  const [error, setError] = useState('');
   const touch = useRef(null);
   const count = images.length;
 
   const go = (by) => {
     if (count < 2) return;
     setLoaded(false);
+    setError('');
     setIndex((i) => (i + by + count) % count);
   };
 
@@ -36,6 +40,19 @@ export default function Lightbox({ images, start = 0, title, onClose }) {
   if (count === 0) return null;
   const current = images[Math.min(index, count - 1)];
 
+  async function download(which) {
+    setSaving(which);
+    setError('');
+    try {
+      const all = images.map((image, i) => ({ src: image.src, number: i + 1 }));
+      await downloadPhotos(which === 'all' ? all : [all[Math.min(index, count - 1)]], title);
+    } catch (e) {
+      setError(e.message || 'Could not download the photo. Please try again.');
+    } finally {
+      setSaving('');
+    }
+  }
+
   return (
     <div
       className="lightbox"
@@ -52,14 +69,26 @@ export default function Lightbox({ images, start = 0, title, onClose }) {
       }}
     >
       <div className="lightbox-bar">
-        <span>
-          {title}
-          {count > 1 ? ' · ' + (index + 1) + ' / ' + count : ''}
-        </span>
-        <button type="button" className="lightbox-close" onClick={onClose} aria-label="Close photo">
-          ×
-        </button>
+        <span>{title}</span>
+        <div className="lightbox-actions">
+          <button type="button" className="lightbox-save" onClick={() => download('one')} disabled={!!saving} aria-label="Download this photo">
+            <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4v11M7 10l5 5 5-5M5 19h14" />
+            </svg>
+            {saving === 'one' ? 'Saving…' : 'Download'}
+          </button>
+          {count > 1 && (
+            <button type="button" className="lightbox-save" onClick={() => download('all')} disabled={!!saving} aria-label={'Download all ' + count + ' photos'}>
+              {saving === 'all' ? 'Saving…' : 'All ' + count}
+            </button>
+          )}
+          <button type="button" className="lightbox-close" onClick={onClose} aria-label="Close photo">
+            ×
+          </button>
+        </div>
       </div>
+      {count > 1 && <p className="lightbox-count">{index + 1 + ' / ' + count}</p>}
+      {error && <p className="lightbox-error" role="alert">{error}</p>}
 
       {!loaded && <div className="lightbox-spinner" aria-hidden="true" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}

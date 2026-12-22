@@ -141,7 +141,7 @@ Lists show the newest first: orders by order date (Customers has a **Due soonest
 
 ## Order photos
 
-In the order form, **Add photo** takes up to 6 photos (camera or gallery). They are shrunk on the phone to at most 1600 px (usually 100–300 KB) and stored in MongoDB in the `orderimages` collection, separate from the order list so it stays fast. A card with photos shows only a small camera button; tapping it opens the photos full screen (swipe or arrows for the next one). Deleting an order deletes its photos. The JSON backup includes them as base64.
+In the order form, **Add photo** takes up to 6 photos (camera or gallery). They are shrunk on the phone to at most 1600 px (usually 100–300 KB) and stored in MongoDB in the `orderimages` collection, separate from the order list so it stays fast. A card with photos shows only a small camera button; tapping it opens the photos full screen (swipe or arrows for the next one). **Download** saves the photo on screen and **All** saves every photo of the order; in the Android app they open the share sheet (Files, Drive, WhatsApp…). Deleting an order deletes its photos. The JSON backup includes them as base64.
 
 ## Order dates and payment
 
